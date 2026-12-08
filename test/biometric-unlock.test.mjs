@@ -86,11 +86,11 @@ async function run() {
   const pinHash = "hash_sha256_mock_secret_pin";
   const secureStore = new MockSecureStore();
 
-  const PIN_CACHE_KEY_PREFIX = "memoflows_pin_hash_";
+  const PIN_CACHE_KEY_PREFIX = "minimemo_pin_hash_";
   const getPinCacheKey = (uid) => `${PIN_CACHE_KEY_PREFIX}${uid}`;
 
   // Seam 1: Scoped key derivation
-  assert.equal(getPinCacheKey(userId), "memoflows_pin_hash_user_biometric_abc");
+  assert.equal(getPinCacheKey(userId), "minimemo_pin_hash_user_biometric_abc");
   assert.notEqual(getPinCacheKey("user_1"), getPinCacheKey("user_2"));
 
   // Seam 2: Secure store caching on successful PIN setting

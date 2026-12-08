@@ -179,7 +179,7 @@ async function runTests() {
 
     const result = await exportApi.exportArchive._handler(ctx, {});
     assert.ok(result.downloadUrl.includes("https://storage.mock/"), "Returns download URL");
-    assert.ok(result.filename.startsWith("memoflows-export-"), "Filename has date prefix");
+    assert.ok(result.filename.startsWith("minimemo-export-"), "Filename has date prefix");
     assert.ok(result.filename.endsWith(".zip"), "Filename ends in .zip");
     assert.equal(result.notesCount, 1, "noteCount matches");
     assert.equal(result.photosCount, 1, "photoCount matches");

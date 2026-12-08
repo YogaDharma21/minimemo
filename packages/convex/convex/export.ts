@@ -347,7 +347,7 @@ export const exportArchive = action({
     });
 
     const readme = [
-      "# Memoflows Data Sovereignty Archive",
+      "# MiniMemo Data Sovereignty Archive",
       "",
       `Exported at: ${exportedAt}`,
       `Total Notes: ${data.notes.length}`,
@@ -380,7 +380,7 @@ export const exportArchive = action({
     }
 
     const dateStr = exportedAt.slice(0, 10);
-    const filename = `memoflows-export-${dateStr}.zip`;
+    const filename = `minimemo-export-${dateStr}.zip`;
 
     return {
       storageId: storageId as string,
