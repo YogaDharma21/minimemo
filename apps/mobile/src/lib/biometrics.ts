@@ -2,7 +2,7 @@ import * as LocalAuthentication from 'expo-local-authentication';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 
-export const PIN_CACHE_KEY_PREFIX = 'memoflows_pin_hash_';
+export const PIN_CACHE_KEY_PREFIX = 'minimemo_pin_hash_';
 
 export function getPinCacheKey(userId: string): string {
   return `${PIN_CACHE_KEY_PREFIX}${userId}`;

@@ -13,7 +13,7 @@ const fontMono = Geist_Mono({
 });
 
 export const metadata = {
-  title: "MemoFlows",
+  title: "MiniMemo",
 };
 
 export default function RootLayout({
