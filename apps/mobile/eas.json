@@ -11,6 +11,10 @@
       "distribution": "internal",
       "android": {
         "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_CONVEX_URL": "https://academic-perch-845.convex.cloud",
+        "EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY": "pk_test_Z3Jvd2luZy1hbnQtMzM2Ny5jbGVyay5hY2NvdW50cy5kZXYk"
       }
     },
     "production": {
