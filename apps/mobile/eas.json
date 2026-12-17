@@ -5,10 +5,12 @@
   "build": {
     "development": {
       "developmentClient": true,
-      "distribution": "internal"
+      "distribution": "internal",
+      "node": "22.13.0"
     },
     "preview": {
       "distribution": "internal",
+      "node": "22.13.0",
       "android": {
         "buildType": "apk"
       },
@@ -18,7 +20,8 @@
       }
     },
     "production": {
-      "autoIncrement": true
+      "autoIncrement": true,
+      "node": "22.13.0"
     }
   },
   "submit": {
