@@ -15,3 +15,10 @@ allowBuilds:
 
 patchedDependencies:
   '@expo/cli': patches/@expo__cli.patch
+
+packageExtensions:
+  react-native-worklets:
+    dependencies:
+      '@babel/generator': ^7.29.7
+      '@babel/traverse': ^7.29.7
+      '@babel/types': ^7.29.7
