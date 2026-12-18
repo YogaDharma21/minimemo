@@ -51,7 +51,7 @@ function ClerkErrorOverlay({ onRetry }: { onRetry: () => void }) {
       />
       <Text style={[styles.configTitle, { color: colors.text }]}>Connection issue</Text>
       <Text style={[styles.configText, { color: colors.textSecondary }]}>
-        Could not connect to MemoFlows authentication. Check your internet connection and try again.
+        Could not connect to MiniMemo authentication. Check your internet connection and try again.
       </Text>
       <TouchableOpacity
         style={[styles.retryButton, { backgroundColor: colors.primary }]}

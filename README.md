@@ -1,6 +1,6 @@
-# shadcn/ui monorepo template
+# MiniMemo
 
-This is a Next.js monorepo template with shadcn/ui.
+Minimalist journaling monorepo with Next.js (`apps/web`), Expo (`apps/mobile`), and shared Convex/UI workspace packages.
 
 ## Adding components
 

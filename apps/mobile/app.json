@@ -1,11 +1,11 @@
 {
   "expo": {
-    "name": "MemoFlows",
-    "slug": "memoflows",
+    "name": "MiniMemo",
+    "slug": "minimemo",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "memoflows",
+    "scheme": "minimemo",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {
@@ -17,7 +17,7 @@
       }
     },
     "android": {
-      "package": "com.yogacode.memoflows",
+      "package": "com.yogacode.minimemo",
       "adaptiveIcon": {
         "backgroundColor": "#08090b",
         "foregroundImage": "./assets/images/android-icon-foreground.png",

@@ -66,7 +66,7 @@ export function AuthView() {
           },
         ]}
       >
-        <Text style={[styles.title, { color: colors.text }]}>memoflows</Text>
+        <Text style={[styles.title, { color: colors.text }]}>MiniMemo</Text>
 
         {Boolean(error) && (
           <Text style={[styles.error, { color: colors.destructive }]}>{error}</Text>

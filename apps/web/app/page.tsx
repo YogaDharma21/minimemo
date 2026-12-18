@@ -529,7 +529,7 @@ export default function Page() {
       if (res?.downloadUrl) {
         const a = document.createElement("a")
         a.href = res.downloadUrl
-        a.download = res.filename || "memoflows-export.zip"
+        a.download = res.filename || "minimemo-export.zip"
         document.body.appendChild(a)
         a.click()
         document.body.removeChild(a)

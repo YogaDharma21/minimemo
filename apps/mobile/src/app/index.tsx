@@ -491,7 +491,7 @@ export default function HomeScreen() {
         />
         <ActivityIndicator size="large" color={colors.primary} />
         <Text style={{ marginTop: 14, fontSize: 13, color: colors.textSecondary }}>
-          Loading MemoFlows...
+          Loading MiniMemo...
         </Text>
         {authTimedOut ? (
           <TouchableOpacity

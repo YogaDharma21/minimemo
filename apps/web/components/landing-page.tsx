@@ -24,13 +24,13 @@ export function LandingPage() {
           <div className="flex items-center gap-2.5">
             <Image
               src="/logo.png"
-              alt="memoflows"
+              alt="MiniMemo"
               width={26}
               height={26}
               className="size-6.5 rounded-md object-contain"
               priority
             />
-            <span className="text-base font-semibold tracking-tight">memoflows</span>
+            <span className="text-base font-semibold tracking-tight">MiniMemo</span>
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">
@@ -300,12 +300,12 @@ export function LandingPage() {
           <div className="flex items-center gap-2">
             <Image
               src="/logo.png"
-              alt="memoflows"
+              alt="MiniMemo"
               width={18}
               height={18}
               className="size-4 rounded-xs object-contain"
             />
-            <span className="font-medium text-foreground">memoflows</span>
+            <span className="font-medium text-foreground">MiniMemo</span>
           </div>
         </div>
       </footer>
