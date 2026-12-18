@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -136,10 +136,10 @@ export function AuthView() {
 
   const { startSSOFlow } = useSSO();
   const [loading, setLoading] = useState(false);
+  const signingInRef = useRef(false);
   const [error, setError] = useState('');
   const [now, setNow] = useState(() => new Date());
   const [selectedRow, setSelectedRow] = useState<string | null>(null);
-  const [showPinHint, setShowPinHint] = useState(false);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -158,12 +158,11 @@ export function AuthView() {
 
   const onUpperRowPress = useCallback((id: string) => {
     setSelectedRow((prev) => (prev === id ? null : id));
-    if (id === '02pm') {
-      setShowPinHint((prev) => !prev);
-    }
   }, []);
 
   const onGoogleSignIn = useCallback(async () => {
+    if (signingInRef.current) return;
+    signingInRef.current = true;
     setLoading(true);
     setError('');
     try {
@@ -174,9 +173,11 @@ export function AuthView() {
         await setActive({ session: createdSessionId });
         router.replace('/');
       }
-    } catch (err: any) {
-      setError(err?.errors?.[0]?.message || err?.message || 'Google sign in failed');
+    } catch (err: unknown) {
+      const clerkErr = err as { errors?: Array<{ message?: string }>; message?: string };
+      setError(clerkErr?.errors?.[0]?.message || clerkErr?.message || 'Google sign in failed');
     } finally {
+      signingInRef.current = false;
       setLoading(false);
     }
   }, [startSSOFlow, router]);
@@ -246,7 +247,7 @@ export function AuthView() {
                     >
                       {item.title}
                     </Text>
-                    {item.locked && showPinHint ? (
+                    {item.locked && selectedRow === item.id ? (
                       <Text style={[styles.pinHint, { color: colors.amber }]}>
                         PIN required after sign in
                       </Text>
@@ -411,10 +412,10 @@ const styles = StyleSheet.create({
     lineHeight: TRACK_HEIGHT,
   },
   noteChip: {
-    borderRadius: 12,
+    borderRadius: 16,
     borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
   },
   noteChipMeta: {
     flexDirection: 'row',
@@ -455,7 +456,7 @@ const styles = StyleSheet.create({
     paddingTop: Spacing.three,
   },
   authCard: {
-    borderRadius: 18,
+    borderRadius: 24,
     borderWidth: 1,
     padding: Spacing.three,
     gap: Spacing.three,
