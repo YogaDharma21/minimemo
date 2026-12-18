@@ -7,6 +7,7 @@ import {
   ActivityIndicator,
   useColorScheme,
   Alert,
+  Image,
   ScrollView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -21,6 +22,7 @@ import { setCachedPinHash, clearCachedPinHash } from '@/lib/biometrics';
 import { DraftPhoto, Note, View as ViewMode } from '@/types';
 
 import { AuthView } from '@/components/auth-view';
+import { useClerkRetry } from '@/components/providers';
 import { DayRail } from '@/components/day-rail';
 import { MonthView } from '@/components/month-view';
 import { YearView } from '@/components/year-view';
@@ -54,6 +56,17 @@ export default function HomeScreen() {
 
   const { isLoaded, isSignedIn, userId, signOut } = useAuth();
   const { user } = useUser();
+  const retryClerk = useClerkRetry();
+  const [authTimedOut, setAuthTimedOut] = useState(false);
+
+  useEffect(() => {
+    if (isLoaded) {
+      setAuthTimedOut(false);
+      return;
+    }
+    const timer = setTimeout(() => setAuthTimedOut(true), 12000);
+    return () => clearTimeout(timer);
+  }, [isLoaded]);
 
   const [activePinHash, setActivePinHash] = useState<string | null>(null);
   const activePinHashRef = useRef<string | null>(null);
@@ -466,8 +479,41 @@ export default function HomeScreen() {
 
   if (!isLoaded) {
     return (
-      <View style={[styles.centered, { backgroundColor: colors.background }]}>
+      <View style={[styles.centered, { backgroundColor: colors.background, padding: 24 }]}>
+        <Image
+          source={
+            scheme === 'light'
+              ? require('../../assets/images/splash-icon.png')
+              : require('../../assets/images/splash-icon-dark.png')
+          }
+          style={{ width: 64, height: 64, marginBottom: 16 }}
+          resizeMode="contain"
+        />
         <ActivityIndicator size="large" color={colors.primary} />
+        <Text style={{ marginTop: 14, fontSize: 13, color: colors.textSecondary }}>
+          Loading MiniMemo...
+        </Text>
+        {authTimedOut ? (
+          <TouchableOpacity
+            onPress={() => {
+              setAuthTimedOut(false);
+              retryClerk();
+            }}
+            style={{
+              marginTop: 20,
+              paddingHorizontal: 20,
+              paddingVertical: 10,
+              borderRadius: 10,
+              borderWidth: 1,
+              borderColor: colors.border,
+              backgroundColor: colors.card,
+            }}
+          >
+            <Text style={{ fontSize: 13, fontWeight: '600', color: colors.text }}>
+              Retry connection
+            </Text>
+          </TouchableOpacity>
+        ) : null}
       </View>
     );
   }
