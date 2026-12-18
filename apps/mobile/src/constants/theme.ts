@@ -19,7 +19,9 @@ export const Colors = {
     star: '#8a6b34',
     emerald: '#4f7357',
     crimson: '#a2544a',
+    crimsonBg: 'rgba(162, 84, 74, 0.13)',
     amber: '#8a6b34',
+    amberBg: 'rgba(138, 107, 52, 0.12)',
     blue: '#5c6b7a',
   },
   dark: {
@@ -40,7 +42,9 @@ export const Colors = {
     star: '#d2bd93',
     emerald: '#a9bfa9',
     crimson: '#c99a90',
+    crimsonBg: 'rgba(194, 133, 123, 0.13)',
     amber: '#d2bd93',
+    amberBg: 'rgba(210, 189, 147, 0.12)',
     blue: '#a6b0bd',
   },
 } as const;
