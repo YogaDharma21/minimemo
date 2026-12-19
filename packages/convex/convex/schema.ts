@@ -16,4 +16,16 @@ export default defineSchema({
     clerkUserId: v.string(),
     pinHash: v.optional(v.string()),
   }).index("by_clerk_user", ["clerkUserId"]),
+  tasks: defineTable({
+    ownerId: v.string(),
+    title: v.string(),
+    detail: v.optional(v.string()),
+    time: v.optional(v.string()),
+    date: v.string(),
+    done: v.boolean(),
+    createdAt: v.number(),
+    updatedAt: v.optional(v.number()),
+  })
+    .index("by_owner_date", ["ownerId", "date"])
+    .index("by_owner_created", ["ownerId", "createdAt"]),
 });
