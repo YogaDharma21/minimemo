@@ -8,40 +8,29 @@ import {
   useColorScheme,
 } from 'react-native';
 import { Colors, Spacing } from '@/constants/theme';
-import { Note } from '@/types';
+import { Note, TabMode, Task } from '@/types';
+import { sameDay, toDateString } from '@/lib/date';
+import { CountDots, formatCountBadge } from './count-dots';
 
 type Props = {
   cursor: Date;
   notes: Note[];
+  tasks: Task[];
+  tabMode: TabMode;
   onDrill: (d: Date) => void;
   unlocked?: boolean;
 };
 
 const DOW = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
 
-const sameDay = (a: Date, b: Date) =>
-  a.getFullYear() === b.getFullYear() &&
-  a.getMonth() === b.getMonth() &&
-  a.getDate() === b.getDate();
-
-function CountDots({ count, color, emptyColor }: { count: number; color: string; emptyColor: string }) {
-  const visibleDots = Math.min(Math.max(count, 3), 5);
-  return (
-    <View style={styles.dotsRow}>
-      {Array.from({ length: visibleDots }, (_, i) => (
-        <View
-          key={i}
-          style={[
-            styles.countDot,
-            { backgroundColor: i < count ? color : emptyColor },
-          ]}
-        />
-      ))}
-    </View>
-  );
-}
-
-export function MonthView({ cursor, notes, onDrill, unlocked }: Props) {
+export function MonthView({
+  cursor,
+  notes,
+  tasks,
+  tabMode,
+  onDrill,
+  unlocked,
+}: Props) {
   const scheme = useColorScheme();
   const colors = Colors[scheme === 'light' ? 'light' : 'dark'];
 
@@ -49,6 +38,8 @@ export function MonthView({ cursor, notes, onDrill, unlocked }: Props) {
   const m = cursor.getMonth();
   const daysInMonth = new Date(y, m + 1, 0).getDate();
   const now = new Date();
+  const showNotes = tabMode !== 'tasks';
+  const showTasks = tabMode !== 'notes';
 
   return (
     <ScrollView style={styles.scroll} contentContainerStyle={styles.container}>
@@ -56,10 +47,32 @@ export function MonthView({ cursor, notes, onDrill, unlocked }: Props) {
         {Array.from({ length: daysInMonth }, (_, k) => {
           const d = k + 1;
           const dt = new Date(y, m, d);
-          const list = notes
-            .filter((n) => sameDay(new Date(n.createdAt), dt))
-            .sort((a, b) => a.createdAt - b.createdAt);
+          const dayStr = toDateString(dt);
+          const dayNotes = showNotes
+            ? notes
+                .filter((n) => sameDay(new Date(n.createdAt), dt))
+                .sort((a, b) => a.createdAt - b.createdAt)
+            : [];
+          const dayTasks = showTasks
+            ? tasks
+                .filter((t) => t.date === dayStr)
+                .sort((a, b) => a.createdAt - b.createdAt)
+            : [];
+          const totalCount = dayNotes.length + dayTasks.length;
           const isToday = sameDay(dt, now);
+
+          let preview = '—';
+          if (dayNotes.length > 0) {
+            const first = dayNotes[0];
+            preview =
+              first?.isLocked || (first?.important && !unlocked)
+                ? '🔒 Locked note'
+                : first?.body.trim()
+                  ? first.body
+                  : 'photo';
+          } else if (dayTasks.length > 0) {
+            preview = dayTasks[0].title;
+          }
 
           return (
             <TouchableOpacity
@@ -84,7 +97,9 @@ export function MonthView({ cursor, notes, onDrill, unlocked }: Props) {
                   {
                     borderColor: colors.border,
                     backgroundColor:
-                      list.length || isToday ? colors.primary : colors.backgroundElement,
+                      totalCount || isToday
+                        ? colors.primary
+                        : colors.backgroundElement,
                   },
                 ]}
               />
@@ -95,22 +110,16 @@ export function MonthView({ cursor, notes, onDrill, unlocked }: Props) {
                     numberOfLines={1}
                     style={[styles.previewText, { color: colors.textSecondary }]}
                   >
-                    {list.length
-                      ? list[0]?.isLocked || (list[0]?.important && !unlocked)
-                        ? '🔒 Locked note'
-                        : list[0]?.body.trim()
-                          ? list[0]?.body
-                          : 'photo'
-                      : '—'}
+                    {preview}
                   </Text>
                   <CountDots
-                    count={list.length}
+                    count={totalCount}
                     color={colors.primary}
                     emptyColor={colors.border}
                   />
                 </View>
 
-                {list.length > 0 && (
+                {totalCount > 0 && (
                   <View
                     style={[
                       styles.badge,
@@ -118,7 +127,7 @@ export function MonthView({ cursor, notes, onDrill, unlocked }: Props) {
                     ]}
                   >
                     <Text style={[styles.badgeText, { color: colors.textSecondary }]}>
-                      {list.length} {list.length === 1 ? 'note' : 'notes'}
+                      {formatCountBadge(dayNotes.length, dayTasks.length, tabMode)}
                     </Text>
                   </View>
                 )}
@@ -163,6 +172,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '700',
     lineHeight: 18,
+    fontVariant: ['tabular-nums'],
   },
   dow: {
     fontSize: 10,
@@ -189,16 +199,6 @@ const styles = StyleSheet.create({
   previewText: {
     fontSize: 13,
   },
-  dotsRow: {
-    flexDirection: 'row',
-    gap: 3,
-    marginTop: 4,
-  },
-  countDot: {
-    width: 5,
-    height: 5,
-    borderRadius: 3,
-  },
   badge: {
     paddingHorizontal: 8,
     paddingVertical: 2,
@@ -207,5 +207,6 @@ const styles = StyleSheet.create({
   badgeText: {
     fontSize: 11,
     fontWeight: '600',
+    fontVariant: ['tabular-nums'],
   },
 });
