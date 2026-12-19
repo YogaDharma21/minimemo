@@ -756,7 +756,7 @@ export default function HomeScreen() {
                 key={tab.key}
                 onPress={() => {
                   setTabMode(tab.key);
-                  if (view === 'important' && tab.key === 'tasks') {
+                  if (view === 'important') {
                     setView('day');
                   }
                 }}

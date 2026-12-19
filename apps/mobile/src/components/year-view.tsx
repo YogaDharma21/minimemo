@@ -77,7 +77,7 @@ export function YearView({
             const first = monthNotes[0];
             preview =
               first?.isLocked || (first?.important && !unlocked)
-                ? '🔒 Locked note'
+                ? 'Locked note'
                 : first?.body.trim()
                   ? first.body
                   : 'photo';

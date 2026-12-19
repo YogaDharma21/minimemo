@@ -323,6 +323,7 @@ export default function Page() {
   const [taskDetail, setTaskDetail] = useState("")
   const [taskDate, setTaskDate] = useState("")
   const [taskTime, setTaskTime] = useState("")
+  const [taskError, setTaskError] = useState("")
   const [saving, setSaving] = useState(false)
   const [pinOpen, setPinOpen] = useState(false)
   const [pinMode, setPinMode] = useState<"set" | "check" | "reset" | "manage">(
@@ -482,6 +483,7 @@ export default function Page() {
     setTaskDetail("")
     setTaskDate(toLocalDateStr(cursor))
     setTaskTime("")
+    setTaskError("")
     setSheetOpen(true)
   }, [revokeAllBlobs, tabMode, cursor])
 
@@ -684,6 +686,7 @@ export default function Page() {
     setTaskDetail(task.detail ?? "")
     setTaskDate(task.date)
     setTaskTime(task.time ?? "")
+    setTaskError("")
     setSheetOpen(true)
   }
 
@@ -841,8 +844,18 @@ export default function Page() {
     const title = taskTitle.trim()
     if (!title || saving) return
     const date = taskDate.trim() || toLocalDateStr(cursor)
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      setTaskError("Enter a valid date in YYYY-MM-DD format.")
+      return
+    }
     const detail = taskDetail.trim() || undefined
-    const time = taskTime.trim() || undefined
+    const rawTime = taskTime.trim()
+    if (rawTime && !/^([01]\d|2[0-3]):[0-5]\d$/.test(rawTime)) {
+      setTaskError("Enter a valid time in HH:MM format.")
+      return
+    }
+    const time = rawTime || undefined
+    setTaskError("")
     setSaving(true)
     try {
       if (editTaskId) {
@@ -862,6 +875,8 @@ export default function Page() {
         })
       }
       setSheetOpen(false)
+    } catch (err: any) {
+      setTaskError(err?.message || "Failed to save task.")
     } finally {
       setSaving(false)
     }
@@ -1360,6 +1375,9 @@ export default function Page() {
                   />
                 </label>
               </div>
+              {taskError && (
+                <p className="text-xs text-destructive">{taskError}</p>
+              )}
               <Button
                 className="mt-1 w-full"
                 onClick={saveTask}
