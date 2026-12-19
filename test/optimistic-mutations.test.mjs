@@ -65,8 +65,59 @@ function applySetImportantOptimistic(
   }
 }
 
+function nextDayString(dateStr) {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + 1));
+  const yy = String(dt.getUTCFullYear()).padStart(4, "0");
+  const mm = String(dt.getUTCMonth() + 1).padStart(2, "0");
+  const dd = String(dt.getUTCDate()).padStart(2, "0");
+  return `${yy}-${mm}-${dd}`;
+}
+
+function applyToggleTaskDoneOptimistic(
+  localStore,
+  { id },
+  queryArgsList,
+  listTasksFunc
+) {
+  for (const qArgs of queryArgsList) {
+    const current = localStore.getQuery(listTasksFunc, qArgs);
+    if (Array.isArray(current)) {
+      localStore.setQuery(
+        listTasksFunc,
+        qArgs,
+        current.map((t) => (t._id === id ? { ...t, done: !t.done } : t))
+      );
+    }
+  }
+}
+
+function applyRolloverTaskTomorrowOptimistic(
+  localStore,
+  { id, todayDate },
+  queryArgsList,
+  listTasksFunc
+) {
+  for (const qArgs of queryArgsList) {
+    const current = localStore.getQuery(listTasksFunc, qArgs);
+    if (Array.isArray(current)) {
+      localStore.setQuery(
+        listTasksFunc,
+        qArgs,
+        current.map((t) => {
+          if (t._id !== id) return t;
+          const baseDate =
+            todayDate && t.date < todayDate ? todayDate : t.date;
+          return { ...t, date: nextDayString(baseDate) };
+        })
+      );
+    }
+  }
+}
+
 async function run() {
   const listMine = function listMine() {};
+  const listTasks = function listTasks() {};
 
   // Test 1: Remove note removes target note from local query cache
   {
@@ -141,6 +192,49 @@ async function run() {
     const updated = store.getQuery(listMine, {});
     assert.equal(updated[0].important, false);
     assert.equal(updated[0].isLocked, false);
+  }
+
+  // Test 5: Toggle task done updates cached task queries optimistically
+  {
+    const rangeArgs = { fromDate: "2026-12-19", toDate: "2026-12-19", includeOverdueBefore: true };
+    const store = createMockLocalStore({
+      "listTasks:{}": [
+        { _id: "t1", title: "Review PR", date: "2026-12-19", done: false },
+      ],
+      [`listTasks:${JSON.stringify(rangeArgs)}`]: [
+        { _id: "t1", title: "Review PR", date: "2026-12-19", done: false },
+      ],
+    });
+
+    applyToggleTaskDoneOptimistic(store, { id: "t1" }, [{}, rangeArgs], listTasks);
+    assert.equal(store.getQuery(listTasks, {})[0].done, true);
+    assert.equal(store.getQuery(listTasks, rangeArgs)[0].done, true);
+  }
+
+  // Test 6: Rollover task tomorrow updates overdue and today tasks optimistically
+  {
+    const store = createMockLocalStore({
+      "listTasks:{}": [
+        { _id: "t_overdue", title: "Old task", date: "2026-12-10", done: false },
+        { _id: "t_yearend", title: "Year end", date: "2026-12-31", done: false },
+      ],
+    });
+
+    applyRolloverTaskTomorrowOptimistic(
+      store,
+      { id: "t_overdue", todayDate: "2026-12-19" },
+      [{}],
+      listTasks
+    );
+    applyRolloverTaskTomorrowOptimistic(
+      store,
+      { id: "t_yearend", todayDate: "2026-12-19" },
+      [{}],
+      listTasks
+    );
+    const updated = store.getQuery(listTasks, {});
+    assert.equal(updated[0].date, "2026-12-20");
+    assert.equal(updated[1].date, "2027-01-01");
   }
 
   console.log("All optimistic mutation tests passed.");

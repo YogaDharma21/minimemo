@@ -8,62 +8,88 @@ import {
   useColorScheme,
 } from 'react-native';
 import { Colors, Spacing } from '@/constants/theme';
-import { Note } from '@/types';
+import { Note, TabMode, Task } from '@/types';
+import { CountDots, formatCountBadge } from './count-dots';
 
 type Props = {
   cursor: Date;
   notes: Note[];
+  tasks: Task[];
+  tabMode: TabMode;
   onDrill: (d: Date) => void;
   unlocked?: boolean;
 };
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const MONTHS_FULL = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December',
-];
 
-function CountDots({ count, color, emptyColor }: { count: number; color: string; emptyColor: string }) {
-  const visibleDots = Math.min(Math.max(count, 3), 5);
-  return (
-    <View style={styles.dotsRow}>
-      {Array.from({ length: visibleDots }, (_, i) => (
-        <View
-          key={i}
-          style={[
-            styles.countDot,
-            { backgroundColor: i < count ? color : emptyColor },
-          ]}
-        />
-      ))}
-    </View>
-  );
-}
-
-export function YearView({ cursor, notes, onDrill, unlocked }: Props) {
+export function YearView({
+  cursor,
+  notes,
+  tasks,
+  tabMode,
+  onDrill,
+  unlocked,
+}: Props) {
   const scheme = useColorScheme();
   const colors = Colors[scheme === 'light' ? 'light' : 'dark'];
 
   const yr = cursor.getFullYear();
   const now = new Date();
   const curM = now.getFullYear() === yr ? now.getMonth() : -1;
+  const showNotes = tabMode !== 'tasks';
+  const showTasks = tabMode !== 'notes';
 
   return (
     <ScrollView style={styles.scroll} contentContainerStyle={styles.container}>
       <View style={[styles.rail, { borderLeftColor: colors.border }]}>
         {MONTHS.map((nm, i) => {
-          const monthNotes = notes
-            .filter((n) => {
-              const d = new Date(n.createdAt);
-              return d.getFullYear() === yr && d.getMonth() === i;
-            })
-            .sort((a, b) => a.createdAt - b.createdAt);
+          const monthPrefix = `${String(yr).padStart(4, '0')}-${String(i + 1).padStart(2, '0')}-`;
 
-          const days = new Set(
-            monthNotes.map((n) => new Date(n.createdAt).getDate())
-          ).size;
+          const monthNotes = showNotes
+            ? notes
+                .filter((n) => {
+                  const d = new Date(n.createdAt);
+                  return d.getFullYear() === yr && d.getMonth() === i;
+                })
+                .sort((a, b) => a.createdAt - b.createdAt)
+            : [];
+
+          const monthTasks = showTasks
+            ? tasks
+                .filter((t) => t.date.startsWith(monthPrefix))
+                .sort(
+                  (a, b) =>
+                    a.date.localeCompare(b.date) || a.createdAt - b.createdAt
+                )
+            : [];
+
+          const totalCount = monthNotes.length + monthTasks.length;
+
+          const activeDayKeys = new Set<number>();
+          for (const n of monthNotes) activeDayKeys.add(new Date(n.createdAt).getDate());
+          for (const t of monthTasks) activeDayKeys.add(Number(t.date.slice(8, 10)));
+          const days = activeDayKeys.size;
 
           const isNow = i === curM;
+
+          let preview = '—';
+          if (monthNotes.length > 0) {
+            const first = monthNotes[0];
+            preview =
+              first?.isLocked || (first?.important && !unlocked)
+                ? 'Locked note'
+                : first?.body.trim()
+                  ? first.body
+                  : 'photo';
+          } else if (monthTasks.length > 0) {
+            preview = monthTasks[0].title;
+          }
+
+          const badgeLabel = formatCountBadge(
+            monthNotes.length,
+            monthTasks.length,
+            tabMode
+          );
 
           return (
             <TouchableOpacity
@@ -88,7 +114,7 @@ export function YearView({ cursor, notes, onDrill, unlocked }: Props) {
                   {
                     borderColor: colors.border,
                     backgroundColor:
-                      monthNotes.length || isNow
+                      totalCount || isNow
                         ? colors.primary
                         : colors.backgroundElement,
                   },
@@ -101,27 +127,21 @@ export function YearView({ cursor, notes, onDrill, unlocked }: Props) {
                     numberOfLines={1}
                     style={[styles.previewText, { color: colors.textSecondary }]}
                   >
-                    {monthNotes.length
-                      ? monthNotes[0]?.isLocked || (monthNotes[0]?.important && !unlocked)
-                        ? '🔒 Locked note'
-                        : monthNotes[0]?.body.trim()
-                          ? monthNotes[0]?.body
-                          : 'photo'
-                      : '—'}
+                    {preview}
                   </Text>
                   <CountDots
-                    count={monthNotes.length}
+                    count={totalCount}
                     color={colors.primary}
                     emptyColor={colors.border}
                   />
                   <Text style={[styles.metaText, { color: colors.textSecondary }]}>
-                    {monthNotes.length
-                      ? `${days} ${days === 1 ? 'day' : 'days'} · ${monthNotes.length} ${monthNotes.length === 1 ? 'note' : 'notes'}`
+                    {totalCount > 0
+                      ? `${days} ${days === 1 ? 'day' : 'days'} · ${badgeLabel}`
                       : 'empty'}
                   </Text>
                 </View>
 
-                {monthNotes.length > 0 && (
+                {totalCount > 0 && (
                   <View
                     style={[
                       styles.badge,
@@ -129,7 +149,7 @@ export function YearView({ cursor, notes, onDrill, unlocked }: Props) {
                     ]}
                   >
                     <Text style={[styles.badgeText, { color: colors.textSecondary }]}>
-                      {monthNotes.length} {monthNotes.length === 1 ? 'note' : 'notes'}
+                      {badgeLabel}
                     </Text>
                   </View>
                 )}
@@ -178,6 +198,7 @@ const styles = StyleSheet.create({
   yearShort: {
     fontSize: 10,
     fontWeight: '600',
+    fontVariant: ['tabular-nums'],
   },
   dot: {
     position: 'absolute',
@@ -200,19 +221,10 @@ const styles = StyleSheet.create({
   previewText: {
     fontSize: 13,
   },
-  dotsRow: {
-    flexDirection: 'row',
-    gap: 3,
-    marginTop: 4,
-  },
-  countDot: {
-    width: 5,
-    height: 5,
-    borderRadius: 3,
-  },
   metaText: {
     fontSize: 11,
     marginTop: 2,
+    fontVariant: ['tabular-nums'],
   },
   badge: {
     paddingHorizontal: 8,
@@ -222,5 +234,6 @@ const styles = StyleSheet.create({
   badgeText: {
     fontSize: 11,
     fontWeight: '600',
+    fontVariant: ['tabular-nums'],
   },
 });

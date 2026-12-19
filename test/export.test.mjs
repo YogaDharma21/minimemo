@@ -7,6 +7,7 @@ function createMockCtx({
   userId = "user_456",
   pinHash = null,
   notes = [],
+  tasks = [],
   storageBlobs = {},
 } = {}) {
   const store = {
@@ -18,6 +19,17 @@ function createMockCtx({
       photoIds: n.photoIds || [],
       important: Boolean(n.important),
       createdAt: n.createdAt || Date.now() - i * 1000,
+    })),
+    tasks: tasks.map((t, i) => ({
+      _id: t._id || `task_${i}`,
+      ownerId: userId,
+      title: t.title || "",
+      detail: t.detail,
+      time: t.time,
+      date: t.date || "2026-12-19",
+      done: Boolean(t.done),
+      createdAt: t.createdAt || Date.now() + i * 1000,
+      updatedAt: t.updatedAt,
     })),
     storageFiles: { ...storageBlobs },
     storedZips: [],
@@ -37,8 +49,13 @@ function createMockCtx({
           predicate(filterHelper);
         }
         return {
-          order: () => ({
-            collect: async () => rows,
+          order: (dir = "asc") => ({
+            collect: async () =>
+              [...rows].sort((a, b) =>
+                dir === "desc"
+                  ? (b.createdAt ?? 0) - (a.createdAt ?? 0)
+                  : (a.createdAt ?? 0) - (b.createdAt ?? 0)
+              ),
           }),
           collect: async () => rows,
           unique: async () => rows[0] || null,
@@ -153,7 +170,7 @@ async function runTests() {
     assert.equal(noPinData.notes.length, 2, "Exports without pin when user has no PIN");
   }
 
-  // 4. End-to-end exportArchive action test (ZIP archive generation + storage)
+  // 4. End-to-end exportArchive action test
   {
     const sampleNotes = [
       {
@@ -164,14 +181,33 @@ async function runTests() {
         createdAt: 1729000000000,
       },
     ];
+    const sampleTasks = [
+      {
+        _id: "t_arch_1",
+        title: "Ship release",
+        detail: "Verify archive output",
+        time: "09:30",
+        date: "2026-12-19",
+        done: true,
+        createdAt: 1729000000100,
+      },
+      {
+        _id: "t_arch_2",
+        title: "Buy groceries",
+        date: "2026-12-20",
+        done: false,
+        createdAt: 1729000000200,
+      },
+    ];
 
     const ctx = createMockCtx({
       userId: "user_archiver",
       pinHash: null,
       notes: sampleNotes,
+      tasks: sampleTasks,
       storageBlobs: {
         photo_id_1: {
-          data: Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46]), // JPEG magic bytes
+          data: Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46]),
           type: "image/jpeg",
         },
       },
@@ -183,9 +219,10 @@ async function runTests() {
     assert.ok(result.filename.endsWith(".zip"), "Filename ends in .zip");
     assert.equal(result.notesCount, 1, "noteCount matches");
     assert.equal(result.photosCount, 1, "photoCount matches");
+    assert.equal(result.tasksCount, 2, "tasksCount matches");
     assert.equal(ctx.store.storedZips.length, 1, "Stored 1 zip in storage");
 
-    // 5. Unpack and verify zip contents with Windows Expand-Archive or zip inspect
+    // 5. Unpack and verify zip contents
     const zipBuffer = Buffer.from(ctx.store.storedZips[0].buf);
     const testZipPath = "test-export-verify.zip";
     const testExtractDir = "test-export-extract";
@@ -203,10 +240,28 @@ async function runTests() {
       const jsonData = JSON.parse(fs.readFileSync(`${testExtractDir}/data.json`, "utf-8"));
       assert.equal(jsonData.notesCount, 1);
       assert.equal(jsonData.photosCount, 1);
+      assert.equal(jsonData.tasksCount, 2);
       assert.equal(jsonData.notes[0].id, "n_arch_1");
+      assert.equal(jsonData.tasks.length, 2);
+      assert.equal(jsonData.tasks[0].id, "t_arch_1");
+      assert.equal(jsonData.tasks[0].title, "Ship release");
+      assert.equal(jsonData.tasks[1].id, "t_arch_2");
+      assert.equal(jsonData.tasks[1].done, false);
 
       // Verify README.md
       assert.ok(fs.existsSync(`${testExtractDir}/README.md`), "README.md exists");
+      const readmeContent = fs.readFileSync(`${testExtractDir}/README.md`, "utf-8");
+      assert.ok(readmeContent.includes("notes/"), "README documents notes/");
+      assert.ok(readmeContent.includes("tasks/tasks.md"), "README documents tasks/tasks.md");
+
+      // Verify tasks/tasks.md
+      assert.ok(fs.existsSync(`${testExtractDir}/tasks/tasks.md`), "tasks/tasks.md exists");
+      const tasksMd = fs.readFileSync(`${testExtractDir}/tasks/tasks.md`, "utf-8");
+      assert.ok(tasksMd.includes("## 2026-12-19"));
+      assert.ok(tasksMd.includes("- [x] Ship release (2026-12-19 09:30)"));
+      assert.ok(tasksMd.includes("  Verify archive output"));
+      assert.ok(tasksMd.includes("## 2026-12-20"));
+      assert.ok(tasksMd.includes("- [ ] Buy groceries"));
 
       // Verify notes/*.md
       const noteFiles = fs.readdirSync(`${testExtractDir}/notes`);

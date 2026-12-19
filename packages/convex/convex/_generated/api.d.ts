@@ -10,6 +10,7 @@
 
 import type * as exportModule from "../export.js";
 import type * as notes from "../notes.js";
+import type * as tasks from "../tasks.js";
 import type * as userSettings from "../userSettings.js";
 
 import type {
@@ -21,6 +22,7 @@ import type {
 declare const fullApi: ApiFromModules<{
   export: typeof exportModule;
   notes: typeof notes;
+  tasks: typeof tasks;
   userSettings: typeof userSettings;
 }>;
 
