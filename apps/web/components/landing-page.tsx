@@ -153,7 +153,6 @@ export function LandingPage() {
                           <CardContent className="p-3.5 sm:p-4">
                             <div className="flex items-center justify-between text-xs text-muted-foreground mb-1.5">
                               <span className="font-mono font-medium">08:45 AM</span>
-                              <span className="text-[11px] text-muted-foreground font-mono">reflection</span>
                             </div>
                             <p className="text-sm leading-relaxed text-foreground">
                               Started the day reviewing architecture principles. Keeping things fast, linear, and unencumbered by unnecessary state. Everything feels light.
