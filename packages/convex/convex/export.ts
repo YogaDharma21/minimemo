@@ -203,6 +203,53 @@ export function buildMarkdown(
   return parts.join("\n") + "\n";
 }
 
+export interface ExportTask {
+  _id: string;
+  title: string;
+  detail?: string;
+  time?: string;
+  date: string;
+  done: boolean;
+  createdAt: number;
+  updatedAt?: number;
+}
+
+export function buildTasksMarkdown(tasks: ExportTask[]): string {
+  const sorted = [...tasks].sort((a, b) => {
+    if (a.date !== b.date) return a.date.localeCompare(b.date);
+    const aTime = a.time || "\uffff";
+    const bTime = b.time || "\uffff";
+    if (aTime !== bTime) return aTime.localeCompare(bTime);
+    return a.createdAt - b.createdAt;
+  });
+
+  const lines: string[] = ["# Tasks", ""];
+  if (sorted.length === 0) {
+    lines.push("No tasks.", "");
+    return lines.join("\n");
+  }
+
+  let currentDate = "";
+  for (const task of sorted) {
+    if (task.date !== currentDate) {
+      if (currentDate !== "") lines.push("");
+      currentDate = task.date;
+      lines.push(`## ${currentDate}`);
+    }
+    const check = task.done ? "x" : " ";
+    const timeLabel = task.time ? ` (${task.date} ${task.time})` : "";
+    lines.push(`- [${check}] ${task.title}${timeLabel}`);
+    if (task.detail) {
+      for (const detailLine of task.detail.split(/\r?\n/)) {
+        lines.push(`  ${detailLine}`);
+      }
+    }
+  }
+
+  lines.push("");
+  return lines.join("\n");
+}
+
 export const getExportData = internalQuery({
   args: {
     pinHash: v.optional(v.string()),
@@ -229,6 +276,12 @@ export const getExportData = internalQuery({
       .order("desc")
       .collect();
 
+    const tasks = await ctx.db
+      .query("tasks")
+      .withIndex("by_owner_created", (q: any) => q.eq("ownerId", ownerId))
+      .order("asc")
+      .collect();
+
     return {
       ownerId,
       notes: notes.map((n: any) => ({
@@ -237,6 +290,16 @@ export const getExportData = internalQuery({
         photoIds: (n.photoIds || []) as string[],
         important: Boolean(n.important),
         createdAt: n.createdAt as number,
+      })),
+      tasks: tasks.map((t: any) => ({
+        _id: t._id as string,
+        title: t.title as string,
+        detail: t.detail as string | undefined,
+        time: t.time as string | undefined,
+        date: t.date as string,
+        done: Boolean(t.done),
+        createdAt: t.createdAt as number,
+        updatedAt: t.updatedAt as number | undefined,
       })),
     };
   },
@@ -255,6 +318,7 @@ export const exportArchive = action({
     filename: string;
     notesCount: number;
     photosCount: number;
+    tasksCount: number;
   }> => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) throw new Error("Not signed in");
@@ -268,6 +332,7 @@ export const exportArchive = action({
         important: boolean;
         createdAt: number;
       }>;
+      tasks: ExportTask[];
     } = await ctx.runQuery(internal.export.getExportData, {
       pinHash: args.pinHash,
     });
@@ -330,6 +395,24 @@ export const exportArchive = action({
       });
     }
 
+    const tasksMarkdown = buildTasksMarkdown(data.tasks);
+    zipEntries.push({
+      name: "tasks/tasks.md",
+      data: tasksMarkdown,
+      lastModified: new Date(),
+    });
+
+    const tasksExportJson = data.tasks.map((task) => ({
+      id: task._id,
+      title: task.title,
+      detail: task.detail,
+      time: task.time,
+      date: task.date,
+      done: task.done,
+      createdAt: task.createdAt,
+      updatedAt: task.updatedAt,
+    }));
+
     const exportedAt = new Date().toISOString();
     const exportMetadata = {
       version: 1,
@@ -337,7 +420,9 @@ export const exportArchive = action({
       ownerId: data.ownerId,
       notesCount: data.notes.length,
       photosCount,
+      tasksCount: data.tasks.length,
       notes: notesExportJson,
+      tasks: tasksExportJson,
     };
 
     zipEntries.push({
@@ -352,9 +437,11 @@ export const exportArchive = action({
       `Exported at: ${exportedAt}`,
       `Total Notes: ${data.notes.length}`,
       `Total Photos: ${photosCount}`,
+      `Total Tasks: ${data.tasks.length}`,
       "",
       "## Archive Structure",
       "- `notes/`: Markdown files with YAML frontmatter for each note.",
+      "- `tasks/tasks.md`: Markdown checklist of tasks grouped by date.",
       "- `photos/`: Media files referenced in notes.",
       "- `data.json`: Raw archive containing full metadata and content.",
       "",
@@ -388,6 +475,7 @@ export const exportArchive = action({
       filename,
       notesCount: data.notes.length,
       photosCount,
+      tasksCount: data.tasks.length,
     };
   },
 });
