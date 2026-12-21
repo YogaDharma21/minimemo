@@ -1,5 +1,7 @@
 export type View = 'day' | 'month' | 'year' | 'important';
 
+export type TabMode = 'all' | 'notes' | 'tasks';
+
 export type Note = {
   _id: string;
   body: string;
@@ -9,8 +11,19 @@ export type Note = {
   createdAt: number;
   ownerId: string;
   isLocked?: boolean;
-  tags?: string[];
 };
+
+export interface Task {
+  _id: string;
+  ownerId: string;
+  title: string;
+  detail?: string;
+  time?: string;
+  date: string;
+  done: boolean;
+  createdAt: number;
+  updatedAt?: number;
+}
 
 export type DraftPhoto =
   | { kind: 'stored'; storageId: string; url: string }

@@ -8,7 +8,6 @@ import {
   useColorScheme,
   Alert,
   Image,
-  ScrollView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth, useUser } from '@clerk/expo';
@@ -19,7 +18,15 @@ import { Colors, Spacing } from '@/constants/theme';
 import { hashPin } from '@/lib/pin';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { setCachedPinHash, clearCachedPinHash } from '@/lib/biometrics';
-import { DraftPhoto, Note, View as ViewMode } from '@/types';
+import {
+  fromDateString,
+  isValidDateString,
+  nextDateString,
+  sameDay,
+  startOfDay,
+  toDateString,
+} from '@/lib/date';
+import { DraftPhoto, Note, TabMode, Task, View as ViewMode } from '@/types';
 
 import { AuthView } from '@/components/auth-view';
 import { useClerkRetry } from '@/components/providers';
@@ -27,7 +34,7 @@ import { DayRail } from '@/components/day-rail';
 import { MonthView } from '@/components/month-view';
 import { YearView } from '@/components/year-view';
 import { ImportantView } from '@/components/important-view';
-import { NoteSheet } from '@/components/note-sheet';
+import { NoteSheet, TaskDraft } from '@/components/note-sheet';
 import { PinDialog } from '@/components/pin-dialog';
 import { SearchDialog } from '@/components/search-dialog';
 import { PhotoViewer } from '@/components/photo-viewer';
@@ -39,23 +46,18 @@ const MONTHS_FULL = [
   'July', 'August', 'September', 'October', 'November', 'December',
 ];
 
-const sameDay = (a: Date, b: Date) =>
-  a.getFullYear() === b.getFullYear() &&
-  a.getMonth() === b.getMonth() &&
-  a.getDate() === b.getDate();
-
-const startOfDay = (d: Date) => {
-  const c = new Date(d);
-  c.setHours(0, 0, 0, 0);
-  return c;
-};
+const TAB_ITEMS: Array<{ key: TabMode; label: string }> = [
+  { key: 'all', label: 'All' },
+  { key: 'notes', label: 'Notes' },
+  { key: 'tasks', label: 'Tasks' },
+];
 
 export default function HomeScreen() {
   const scheme = useColorScheme();
   const colors = Colors[scheme === 'light' ? 'light' : 'dark'];
 
   const { isLoaded, isSignedIn, userId, signOut } = useAuth();
-  const { user } = useUser();
+  useUser();
   const retryClerk = useClerkRetry();
   const [authTimedOut, setAuthTimedOut] = useState(false);
 
@@ -77,6 +79,7 @@ export default function HomeScreen() {
     api.notes.listMine,
     activePinHash ? { pinHash: activePinHash } : {}
   ) as Note[] | undefined;
+  const tasks = useQuery(api.tasks.listMine, {}) as Task[] | undefined;
   const settings = useQuery(api.userSettings.getMe, {}) as
     | { hasPin?: boolean }
     | null
@@ -126,16 +129,71 @@ export default function HomeScreen() {
       }
     }
   );
+
+  const createTask = useMutation(api.tasks.create);
+  const updateTask = useMutation(api.tasks.update);
+  const toggleTaskDone = useMutation(api.tasks.toggleDone).withOptimisticUpdate(
+    (localStore, { id }) => {
+      const current = localStore.getQuery(api.tasks.listMine, {});
+      if (Array.isArray(current)) {
+        localStore.setQuery(
+          api.tasks.listMine,
+          {},
+          current.map((t) =>
+            t._id === id ? { ...t, done: !t.done, updatedAt: Date.now() } : t
+          )
+        );
+      }
+    }
+  );
+  const rolloverTaskTomorrow = useMutation(
+    api.tasks.rolloverTomorrow
+  ).withOptimisticUpdate((localStore, { id, todayDate }) => {
+    const current = localStore.getQuery(api.tasks.listMine, {});
+    if (Array.isArray(current)) {
+      localStore.setQuery(
+        api.tasks.listMine,
+        {},
+        current.map((t) => {
+          if (t._id !== id) return t;
+          const baseDate =
+            todayDate && isValidDateString(todayDate) && t.date < todayDate
+              ? todayDate
+              : t.date;
+          return {
+            ...t,
+            date: nextDateString(baseDate),
+            updatedAt: Date.now(),
+          };
+        })
+      );
+    }
+  });
+  const removeTask = useMutation(api.tasks.remove).withOptimisticUpdate(
+    (localStore, { id }) => {
+      const current = localStore.getQuery(api.tasks.listMine, {});
+      if (Array.isArray(current)) {
+        localStore.setQuery(
+          api.tasks.listMine,
+          {},
+          current.filter((t) => t._id !== id)
+        );
+      }
+    }
+  );
+
   const getUploadUrl = useMutation(api.notes.generateUploadUrl);
   const setPinHash = useMutation(api.userSettings.setPinHash);
   const verifyPin = useMutation(api.userSettings.verifyPin);
-  const removePin = useMutation(api.userSettings.removePin);
+  useMutation(api.userSettings.removePin);
 
   const [view, setView] = useState<ViewMode>('day');
+  const [tabMode, setTabMode] = useState<TabMode>('all');
   const [cursor, setCursor] = useState<Date>(() => new Date());
 
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editNote, setEditNote] = useState<Note | null>(null);
+  const [editTask, setEditTask] = useState<Task | null>(null);
 
   const [pinOpen, setPinOpen] = useState(false);
   const [pinMode, setPinMode] = useState<'set' | 'check'>('check');
@@ -144,46 +202,25 @@ export default function HomeScreen() {
 
   const [searchOpen, setSearchOpen] = useState(false);
   const [viewer, setViewer] = useState<{ list: string[]; index: number } | null>(null);
-  const [selectedTag, setSelectedTag] = useState<string | null>(null);
 
   const allNotes = useMemo(() => notes ?? [], [notes]);
-
-  const activeTags = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const note of allNotes) {
-      if (note.isLocked || (note.important && !unlocked)) continue;
-      const tags = note.tags ?? [];
-      for (const tag of tags) {
-        counts.set(tag, (counts.get(tag) ?? 0) + 1);
-      }
-    }
-    return Array.from(counts.entries())
-      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-      .map(([tag]) => tag);
-  }, [allNotes, unlocked]);
-
-  useEffect(() => {
-    if (selectedTag && !activeTags.includes(selectedTag)) {
-      setSelectedTag(null);
-    }
-  }, [activeTags, selectedTag]);
-
-  const visibleNotes = useMemo(() => {
-    if (!selectedTag) return allNotes;
-    return allNotes.filter((n) => !n.isLocked && n.tags?.includes(selectedTag));
-  }, [allNotes, selectedTag]);
+  const allTasks = useMemo(() => tasks ?? [], [tasks]);
+  const openTaskCount = useMemo(
+    () => allTasks.filter((t) => !t.done).length,
+    [allTasks]
+  );
 
   const rawDayNotes = useMemo(
     () =>
-      visibleNotes
+      allNotes
         .filter((n) => sameDay(new Date(n.createdAt), cursor))
         .sort((a, b) => a.createdAt - b.createdAt),
-    [visibleNotes, cursor]
+    [allNotes, cursor]
   );
 
   const rawImportantNotes = useMemo(
-    () => visibleNotes.filter((n) => n.important).sort((a, b) => b.createdAt - a.createdAt),
-    [visibleNotes]
+    () => allNotes.filter((n) => n.important).sort((a, b) => b.createdAt - a.createdAt),
+    [allNotes]
   );
 
   const activeNoteIds = useMemo(() => {
@@ -380,7 +417,14 @@ export default function HomeScreen() {
       const fresh = allNotes.find((item) => item._id === n._id && !item.isLocked);
       if (fresh) n = fresh;
     }
+    setEditTask(null);
     setEditNote(n);
+    setSheetOpen(true);
+  };
+
+  const handleOpenTask = (t: Task) => {
+    setEditNote(null);
+    setEditTask(t);
     setSheetOpen(true);
   };
 
@@ -464,6 +508,50 @@ export default function HomeScreen() {
     return true;
   };
 
+  const handleSaveTask = async (draft: TaskDraft) => {
+    if (draft.id) {
+      await updateTask({
+        id: draft.id as any,
+        title: draft.title,
+        detail: draft.detail,
+        date: draft.date,
+        time: draft.time,
+        done: draft.done,
+      });
+    } else {
+      await createTask({
+        title: draft.title,
+        detail: draft.detail,
+        date: draft.date,
+        time: draft.time,
+      });
+    }
+    return true;
+  };
+
+  const handleDeleteTask = async (id: string) => {
+    await removeTask({ id: id as any });
+    return true;
+  };
+
+  const todayDateStr = toDateString(new Date());
+
+  const handleToggleTaskDone = async (t: Task) => {
+    try {
+      await toggleTaskDone({ id: t._id as any });
+    } catch (err: any) {
+      Alert.alert('Error', err?.message || 'Could not update task');
+    }
+  };
+
+  const handleRolloverTask = async (t: Task) => {
+    try {
+      await rolloverTaskTomorrow({ id: t._id as any, todayDate: todayDateStr });
+    } catch (err: any) {
+      Alert.alert('Error', err?.message || 'Could not move task');
+    }
+  };
+
   const handleSignOut = () => {
     setConfirmSignOut(true);
   };
@@ -528,17 +616,16 @@ export default function HomeScreen() {
     view === 'day'
       ? cursor.toDateString()
       : view === 'month'
-      ? `${MONTHS_FULL[cursor.getMonth()]} ${cursor.getFullYear()}`
-      : view === 'year'
-      ? String(cursor.getFullYear())
-      : `Important · ${importantNotes.length}`;
+        ? `${MONTHS_FULL[cursor.getMonth()]} ${cursor.getFullYear()}`
+        : view === 'year'
+          ? String(cursor.getFullYear())
+          : `Important · ${importantNotes.length}`;
 
   return (
     <SafeAreaView
       style={[styles.root, { backgroundColor: colors.background }]}
       edges={['top', 'bottom', 'left', 'right']}
     >
-      {/* Header */}
       <View style={[styles.header, { borderBottomColor: colors.border }]}>
         <View style={styles.topRow}>
           <View style={styles.breadcrumb}>
@@ -661,71 +748,56 @@ export default function HomeScreen() {
           </View>
         </View>
 
-        {activeTags.length > 0 && (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.tagBar}
-          >
-            <TouchableOpacity
-              style={[
-                styles.tagPill,
-                {
-                  backgroundColor:
-                    selectedTag === null ? colors.primary : colors.backgroundElement,
-                  borderColor: colors.border,
-                },
-              ]}
-              onPress={() => setSelectedTag(null)}
-            >
-              <Text
+        <View style={styles.tabsRow}>
+          {TAB_ITEMS.map((tab) => {
+            const active = tabMode === tab.key;
+            return (
+              <TouchableOpacity
+                key={tab.key}
+                onPress={() => {
+                  setTabMode(tab.key);
+                  if (view === 'important') {
+                    setView('day');
+                  }
+                }}
+                hitSlop={6}
                 style={[
-                  styles.tagText,
+                  styles.tabItem,
                   {
-                    color:
-                      selectedTag === null
-                        ? colors.primaryForeground
-                        : colors.textSecondary,
+                    borderBottomColor: active ? colors.primary : 'transparent',
                   },
                 ]}
               >
-                All
-              </Text>
-            </TouchableOpacity>
-            {activeTags.map((tag) => {
-              const active = selectedTag === tag;
-              return (
-                <TouchableOpacity
-                  key={tag}
-                  style={[
-                    styles.tagPill,
-                    {
-                      backgroundColor: active ? colors.primary : colors.backgroundElement,
-                      borderColor: colors.border,
-                    },
-                  ]}
-                  onPress={() => setSelectedTag(active ? null : tag)}
-                >
+                <View style={styles.tabLabelRow}>
                   <Text
                     style={[
-                      styles.tagText,
+                      styles.tabText,
                       {
-                        color: active ? colors.primaryForeground : colors.textSecondary,
+                        color: active ? colors.text : colors.textSecondary,
                         fontWeight: active ? '600' : '500',
                       },
                     ]}
                   >
-                    {tag}
+                    {tab.label}
                   </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
-        )}
+                  {tab.key === 'tasks' && openTaskCount > 0 && (
+                    <Text
+                      style={[
+                        styles.tabCount,
+                        { color: active ? colors.text : colors.textSecondary },
+                      ]}
+                    >
+                      {openTaskCount}
+                    </Text>
+                  )}
+                </View>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
       </View>
 
-      {/* Main Content View */}
-      {notes === undefined ? (
+      {notes === undefined || tasks === undefined ? (
         <View style={styles.centered}>
           <ActivityIndicator size="small" color={colors.primary} />
         </View>
@@ -735,18 +807,25 @@ export default function HomeScreen() {
             {view === 'day' && (
               <DayRail
                 notes={dayNotes}
+                tasks={allTasks}
+                tabMode={tabMode}
                 cursor={cursor}
+                todayDateStr={todayDateStr}
                 onStar={toggleStar}
                 onOpen={handleOpenNote}
                 onViewer={(list, i) => setViewer({ list, index: i })}
                 unlocked={unlocked}
-                onSelectTag={(t) => setSelectedTag(t)}
+                onToggleTaskDone={handleToggleTaskDone}
+                onRolloverTask={handleRolloverTask}
+                onOpenTask={handleOpenTask}
               />
             )}
             {view === 'month' && (
               <MonthView
                 cursor={cursor}
-                notes={visibleNotes}
+                notes={allNotes}
+                tasks={allTasks}
+                tabMode={tabMode}
                 onDrill={(d) => drill('day', d)}
                 unlocked={unlocked}
               />
@@ -754,7 +833,9 @@ export default function HomeScreen() {
             {view === 'year' && (
               <YearView
                 cursor={cursor}
-                notes={visibleNotes}
+                notes={allNotes}
+                tasks={allTasks}
+                tabMode={tabMode}
                 onDrill={(d) => drill('month', d)}
                 unlocked={unlocked}
               />
@@ -766,14 +847,12 @@ export default function HomeScreen() {
                 onOpen={handleOpenNote}
                 onViewer={(list, i) => setViewer({ list, index: i })}
                 unlocked={unlocked}
-                onSelectTag={(t) => setSelectedTag(t)}
               />
             )}
           </View>
         </GestureDetector>
       )}
 
-      {/* Back to today floating button */}
       {offToday && view !== 'important' && (
         <TouchableOpacity
           style={[styles.backToday, { backgroundColor: colors.primary }]}
@@ -789,11 +868,11 @@ export default function HomeScreen() {
         </TouchableOpacity>
       )}
 
-      {/* Floating Add Note button */}
       <TouchableOpacity
         style={[styles.fab, { backgroundColor: colors.primary }]}
         onPress={() => {
           setEditNote(null);
+          setEditTask(null);
           setSheetOpen(true);
         }}
         activeOpacity={0.8}
@@ -801,17 +880,19 @@ export default function HomeScreen() {
         <Feather name="plus" size={24} color={colors.primaryForeground} />
       </TouchableOpacity>
 
-      {/* Note Compose / Edit Sheet */}
       <NoteSheet
         visible={sheetOpen}
         editNote={activeEditNote}
+        editTask={editTask}
+        tabMode={tabMode}
         cursor={cursor}
         onClose={() => setSheetOpen(false)}
-        onSave={handleSaveNote}
-        onDelete={handleDeleteNote}
+        onSaveNote={handleSaveNote}
+        onDeleteNote={handleDeleteNote}
+        onSaveTask={handleSaveTask}
+        onDeleteTask={handleDeleteTask}
       />
 
-      {/* PIN Dialog */}
       <PinDialog
         visible={pinOpen}
         mode={pinMode}
@@ -822,10 +903,10 @@ export default function HomeScreen() {
         onBiometricSuccess={submitBiometricHash}
       />
 
-      {/* Search Dialog */}
       <SearchDialog
         visible={searchOpen}
         notes={allNotes}
+        tasks={allTasks}
         unlocked={unlocked}
         onClose={() => setSearchOpen(false)}
         onSelectNote={async (n) => {
@@ -834,12 +915,18 @@ export default function HomeScreen() {
             const ok = await needPin();
             if (!ok) return;
           }
+          if (tabMode === 'tasks') setTabMode('all');
           setCursor(new Date(n.createdAt));
+          setView('day');
+        }}
+        onSelectTask={(t) => {
+          setSearchOpen(false);
+          if (tabMode === 'notes') setTabMode('all');
+          setCursor(fromDateString(t.date));
           setView('day');
         }}
       />
 
-      {/* Photo Viewer Lightbox */}
       {viewer && (
         <PhotoViewer
           list={viewer.list}
@@ -849,7 +936,6 @@ export default function HomeScreen() {
         />
       )}
 
-      {/* Sign Out Confirmation Dialog */}
       <ConfirmDialog
         visible={confirmSignOut}
         title="Sign out"
@@ -876,7 +962,6 @@ const styles = StyleSheet.create({
   header: {
     paddingHorizontal: Spacing.three,
     paddingTop: Spacing.two,
-    paddingBottom: Spacing.two,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   topRow: {
@@ -893,6 +978,7 @@ const styles = StyleSheet.create({
   breadText: {
     fontSize: 13,
     fontWeight: '600',
+    fontVariant: ['tabular-nums'],
   },
   breadSlash: {
     fontSize: 12,
@@ -926,20 +1012,30 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
   },
-  tagBar: {
+  tabsRow: {
     flexDirection: 'row',
-    gap: 6,
-    paddingTop: Spacing.two,
-    paddingBottom: 2,
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: Spacing.four,
+    marginTop: Spacing.two,
   },
-  tagPill: {
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: 9999,
-    borderWidth: 1,
+  tabItem: {
+    paddingVertical: 8,
+    paddingHorizontal: Spacing.one,
+    borderBottomWidth: 2,
   },
-  tagText: {
+  tabLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  tabText: {
+    fontSize: 13,
+  },
+  tabCount: {
     fontSize: 12,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
   },
   content: {
     flex: 1,

@@ -11,56 +11,71 @@ import {
 } from 'react-native';
 import { Feather, FontAwesome } from '@expo/vector-icons';
 import { Colors, Spacing } from '@/constants/theme';
-import { Note } from '@/types';
+import { Note, Task } from '@/types';
+import {
+  formatShortDate,
+  formatTaskTime,
+  fromDateString,
+  parseTaskHour,
+} from '@/lib/date';
 
 type Props = {
   visible: boolean;
   notes: Note[];
+  tasks: Task[];
   unlocked: boolean;
   onClose: () => void;
   onSelectNote: (note: Note) => void;
+  onSelectTask: (task: Task) => void;
 };
 
+type SearchMatch =
+  | { kind: 'note'; note: Note; sortAt: number }
+  | { kind: 'task'; task: Task; sortAt: number };
+
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const fmtHour = (h: number) => (h === 0 ? '12am' : h < 12 ? `${h}am` : h === 12 ? '12pm' : `${h - 12}pm`);
+const fmtHour = (h: number) =>
+  h === 0 ? '12am' : h < 12 ? `${h}am` : h === 12 ? '12pm' : `${h - 12}pm`;
 
 export function SearchDialog({
   visible,
   notes,
+  tasks,
   unlocked,
   onClose,
   onSelectNote,
+  onSelectTask,
 }: Props) {
   const scheme = useColorScheme();
   const colors = Colors[scheme === 'light' ? 'light' : 'dark'];
 
   const [query, setQuery] = useState('');
 
-  const activeTags = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const note of notes) {
-      if (note.isLocked || (note.important && !unlocked)) continue;
-      const tags = note.tags ?? [];
-      for (const tag of tags) {
-        counts.set(tag, (counts.get(tag) ?? 0) + 1);
-      }
-    }
-    return Array.from(counts.entries())
-      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-      .map(([tag]) => tag);
-  }, [notes, unlocked]);
-
-  const matches = useMemo(() => {
+  const matches = useMemo<SearchMatch[]>(() => {
     const q = query.trim().toLowerCase();
     if (!q) return [];
-    return notes
+
+    const noteMatches: SearchMatch[] = notes
       .filter((n) => {
-        if (n.body.toLowerCase().includes(q)) return true;
-        if (n.tags?.some((t) => t.toLowerCase().includes(q))) return true;
-        return false;
+        if (n.isLocked || (n.important && !unlocked)) return false;
+        return n.body.toLowerCase().includes(q);
       })
-      .sort((a, b) => b.createdAt - a.createdAt);
-  }, [notes, query]);
+      .map((note) => ({ kind: 'note', note, sortAt: note.createdAt }));
+
+    const taskMatches: SearchMatch[] = tasks
+      .filter((t) => {
+        if (t.title.toLowerCase().includes(q)) return true;
+        return Boolean(t.detail?.toLowerCase().includes(q));
+      })
+      .map((task) => {
+        const dayMs = fromDateString(task.date).getTime();
+        const hour = parseTaskHour(task.time);
+        const sortAt = dayMs + (hour !== null ? hour * 3600000 : 0);
+        return { kind: 'task', task, sortAt };
+      });
+
+    return [...noteMatches, ...taskMatches].sort((a, b) => b.sortAt - a.sortAt);
+  }, [notes, tasks, unlocked, query]);
 
   return (
     <Modal
@@ -89,7 +104,7 @@ export function SearchDialog({
               <Feather name="search" size={15} color={colors.textSecondary} />
               <TextInput
                 style={[styles.input, { color: colors.text }]}
-                placeholder="Search notes..."
+                placeholder="Search notes and tasks..."
                 placeholderTextColor={colors.textSecondary}
                 autoFocus
                 value={query}
@@ -108,81 +123,99 @@ export function SearchDialog({
 
           <ScrollView style={styles.resultsList}>
             {!query.trim() ? (
-              <View style={styles.tagSection}>
-                {activeTags.length > 0 && (
-                  <View style={styles.tagWrapper}>
-                    <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>
-                      TAGS
-                    </Text>
-                    <View style={styles.tagGrid}>
-                      {activeTags.map((tag) => (
-                        <TouchableOpacity
-                          key={tag}
-                          style={[
-                            styles.dialogTagPill,
-                            { backgroundColor: colors.backgroundElement, borderColor: colors.border },
-                          ]}
-                          onPress={() => setQuery(tag)}
-                        >
-                          <Text style={[styles.dialogTagText, { color: colors.textSecondary }]}>
-                            {tag}
-                          </Text>
-                        </TouchableOpacity>
-                      ))}
-                    </View>
-                  </View>
-                )}
-                <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
-                  Type to search notes
-                </Text>
-              </View>
+              <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
+                Type to search notes and tasks
+              </Text>
             ) : matches.length === 0 ? (
               <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
-                No matching notes found
+                No matching items found
               </Text>
             ) : (
-              matches.map((note) => {
-                const isLocked = note.important && !unlocked;
-                const d = new Date(note.createdAt);
-                const timeStr = `${MONTHS[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()} · ${fmtHour(d.getHours())}`;
+              matches.map((match) => {
+                if (match.kind === 'note') {
+                  const { note } = match;
+                  const d = new Date(note.createdAt);
+                  const timeStr = `${MONTHS[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()} · ${fmtHour(d.getHours())}`;
+
+                  return (
+                    <TouchableOpacity
+                      key={`note-${note._id}`}
+                      style={[styles.item, { borderBottomColor: colors.borderSubtle }]}
+                      onPress={() => onSelectNote(note)}
+                    >
+                      <View style={styles.itemHeader}>
+                        <Text style={[styles.itemTime, { color: colors.textSecondary }]}>
+                          {timeStr}
+                        </Text>
+                        <View style={styles.itemIcons}>
+                          {note.photoIds.length > 0 && (
+                            <View style={styles.iconTag}>
+                              <Feather name="image" size={12} color={colors.textSecondary} />
+                              <Text style={[styles.tagCount, { color: colors.textSecondary }]}>
+                                {note.photoIds.length}
+                              </Text>
+                            </View>
+                          )}
+                          {note.important && (
+                            <FontAwesome name="star" size={12} color={colors.star} />
+                          )}
+                        </View>
+                      </View>
+                      <Text
+                        numberOfLines={2}
+                        style={[styles.itemBody, { color: colors.text }]}
+                      >
+                        {note.body || 'Photo note'}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                }
+
+                const { task } = match;
+                const year = task.date.slice(0, 4);
+                const dateLabel = `${formatShortDate(task.date)}, ${year}${task.time ? ` · ${formatTaskTime(task.time)}` : ''}`;
 
                 return (
                   <TouchableOpacity
-                    key={note._id}
+                    key={`task-${task._id}`}
                     style={[styles.item, { borderBottomColor: colors.borderSubtle }]}
-                    onPress={() => onSelectNote(note)}
+                    onPress={() => onSelectTask(task)}
                   >
                     <View style={styles.itemHeader}>
                       <Text style={[styles.itemTime, { color: colors.textSecondary }]}>
-                        {timeStr}
+                        {dateLabel}
                       </Text>
                       <View style={styles.itemIcons}>
-                        {note.photoIds.length > 0 && (
-                          <View style={styles.iconTag}>
-                            <Feather name="image" size={12} color={colors.textSecondary} />
-                            <Text style={[styles.tagCount, { color: colors.textSecondary }]}>
-                              {note.photoIds.length}
-                            </Text>
-                          </View>
-                        )}
-                        {note.important && (
-                          isLocked ? (
-                            <Feather name="lock" size={12} color={colors.star} />
-                          ) : (
-                            <FontAwesome name="star" size={12} color={colors.star} />
-                          )
-                        )}
+                        <Feather
+                          name={task.done ? 'check-square' : 'square'}
+                          size={12}
+                          color={task.done ? colors.emerald : colors.textSecondary}
+                        />
+                        <Text style={[styles.kindLabel, { color: colors.textSecondary }]}>
+                          Task
+                        </Text>
                       </View>
                     </View>
                     <Text
                       numberOfLines={2}
                       style={[
                         styles.itemBody,
-                        { color: isLocked ? colors.textSecondary : colors.text },
+                        {
+                          color: task.done ? colors.textSecondary : colors.text,
+                          textDecorationLine: task.done ? 'line-through' : 'none',
+                        },
                       ]}
                     >
-                      {isLocked ? '🔒 Locked note' : note.body || 'Photo note'}
+                      {task.title}
                     </Text>
+                    {Boolean(task.detail) && (
+                      <Text
+                        numberOfLines={1}
+                        style={[styles.itemDetail, { color: colors.textSecondary }]}
+                      >
+                        {task.detail}
+                      </Text>
+                    )}
                   </TouchableOpacity>
                 );
               })
@@ -247,34 +280,6 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.five,
     fontSize: 13,
   },
-  tagSection: {
-    paddingVertical: Spacing.two,
-  },
-  tagWrapper: {
-    marginBottom: Spacing.three,
-  },
-  sectionTitle: {
-    fontSize: 10,
-    fontWeight: '600',
-    letterSpacing: 1.5,
-    marginBottom: Spacing.two,
-    textTransform: 'uppercase',
-  },
-  tagGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-  },
-  dialogTagPill: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 9999,
-    borderWidth: 1,
-  },
-  dialogTagText: {
-    fontSize: 12,
-    fontWeight: '500',
-  },
   item: {
     paddingVertical: Spacing.two,
     borderBottomWidth: StyleSheet.hairlineWidth,
@@ -288,6 +293,7 @@ const styles = StyleSheet.create({
   itemTime: {
     fontSize: 11,
     fontWeight: '500',
+    fontVariant: ['tabular-nums'],
   },
   itemIcons: {
     flexDirection: 'row',
@@ -301,9 +307,19 @@ const styles = StyleSheet.create({
   },
   tagCount: {
     fontSize: 11,
+    fontVariant: ['tabular-nums'],
+  },
+  kindLabel: {
+    fontSize: 10,
+    fontWeight: '600',
   },
   itemBody: {
     fontSize: 13,
     lineHeight: 18,
+  },
+  itemDetail: {
+    fontSize: 12,
+    lineHeight: 16,
+    marginTop: 2,
   },
 });
