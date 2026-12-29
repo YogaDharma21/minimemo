@@ -1,19 +1,30 @@
-import { Geist, Geist_Mono, Inter } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
 
 import "@workspace/ui/globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Providers } from "@/components/providers";
 import { cn } from "@workspace/ui/lib/utils";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-sans" });
-
-const fontMono = Geist_Mono({
+const fontSans = IBM_Plex_Sans({
   subsets: ["latin"],
-  variable: "--font-mono",
+  weight: ["400", "500", "600"],
+  variable: "--font-ibm-plex-sans",
 });
 
-export const metadata = {
+const fontMono = IBM_Plex_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500"],
+  variable: "--font-ibm-plex-mono",
+});
+
+export const metadata: Metadata = {
   title: "MiniMemo",
+};
+
+export const viewport: Viewport = {
+  themeColor: "#14141b",
+  colorScheme: "dark",
 };
 
 export default function RootLayout({
@@ -25,9 +36,12 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={cn("antialiased", fontMono.variable, "font-sans", inter.variable)}
+      className={cn("dark", fontSans.variable, fontMono.variable)}
     >
-      <body suppressHydrationWarning>
+      <body
+        suppressHydrationWarning
+        className="overflow-x-clip bg-background font-sans text-foreground antialiased"
+      >
         <ThemeProvider>
           <Providers>{children}</Providers>
         </ThemeProvider>

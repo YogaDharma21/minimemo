@@ -1,55 +1,74 @@
 import { Platform } from 'react-native';
 
-export const Colors = {
-  light: {
-    text: '#151514',
-    background: '#f2f1ed',
-    card: '#faf9f6',
-    cardBorder: 'rgba(21, 21, 20, 0.09)',
-    backgroundElement: '#e8e6e0',
-    backgroundSelected: '#dedbd2',
-    surfaceInset: 'rgba(21, 21, 20, 0.035)',
-    textSecondary: '#6f6d67',
-    textSubtle: '#9a9890',
-    primary: '#171716',
-    primaryForeground: '#f6f4ef',
-    destructive: '#a2544a',
-    border: 'rgba(21, 21, 20, 0.09)',
-    borderSubtle: 'rgba(21, 21, 20, 0.05)',
-    star: '#8a6b34',
-    emerald: '#4f7357',
-    crimson: '#a2544a',
-    crimsonBg: 'rgba(162, 84, 74, 0.13)',
-    amber: '#8a6b34',
-    amberBg: 'rgba(138, 107, 52, 0.12)',
-    blue: '#5c6b7a',
-  },
-  dark: {
-    text: '#f4f4f2',
-    background: '#08090b',
-    card: '#121316',
-    cardBorder: 'rgba(255, 255, 255, 0.07)',
-    backgroundElement: '#17181c',
-    backgroundSelected: '#202227',
-    surfaceInset: 'rgba(255, 255, 255, 0.035)',
-    textSecondary: '#8a8c92',
-    textSubtle: '#5f6065',
-    primary: '#f2f1ec',
-    primaryForeground: '#0a0a0b',
-    destructive: '#c99a90',
-    border: 'rgba(255, 255, 255, 0.07)',
-    borderSubtle: 'rgba(255, 255, 255, 0.04)',
-    star: '#d2bd93',
-    emerald: '#a9bfa9',
-    crimson: '#c99a90',
-    crimsonBg: 'rgba(194, 133, 123, 0.13)',
-    amber: '#d2bd93',
-    amberBg: 'rgba(210, 189, 147, 0.12)',
-    blue: '#a6b0bd',
-  },
+export const ZenPalette = {
+  bg: '#14141b',
+  bgWell: '#101016',
+  card: '#1c1c26',
+  surface: '#242430',
+  active: '#2c2c3a',
+  border: 'rgba(255,255,255,0.08)',
+  borderSubtle: 'rgba(255,255,255,0.05)',
+  railLine: 'rgba(255,255,255,0.06)',
+  fabBorder: 'rgba(255,255,255,0.12)',
+  checkboxBorder: 'rgba(255,255,255,0.24)',
+  fg: '#e8e8e2',
+  fgMuted: '#a2a5b2',
+  fgSubtle: '#9095a6',
+  fgGhost: 'rgba(144,149,166,0.44)',
+  pigment: '#506384',
+  pigmentFg: '#f2f4f8',
+  signal: '#93add4',
+  signalFg: '#0f1016',
+  signalSoft: 'rgba(147,173,212,0.14)',
+  signalLine: 'rgba(147,173,212,0.36)',
+  stone: '#e8e8e2',
+  stoneFg: '#14141b',
+  ok: '#86bf96',
+  warn: '#ddb978',
+  err: '#e28d82',
+  errSoft: 'rgba(226,141,130,0.14)',
+  warnSoft: 'rgba(221,185,120,0.14)',
+  backdrop: 'rgba(10,10,14,0.72)',
 } as const;
 
-export type ThemeColors = typeof Colors.light;
+const darkTokens = {
+  ...ZenPalette,
+  text: ZenPalette.fg,
+  background: ZenPalette.bg,
+  card: ZenPalette.card,
+  cardBorder: ZenPalette.border,
+  backgroundElement: ZenPalette.surface,
+  backgroundSelected: ZenPalette.active,
+  textSecondary: ZenPalette.fgMuted,
+  textSubtle: ZenPalette.fgSubtle,
+  primary: ZenPalette.stone,
+  primaryForeground: ZenPalette.stoneFg,
+  destructive: ZenPalette.err,
+  border: ZenPalette.border,
+  borderSubtle: ZenPalette.borderSubtle,
+  star: ZenPalette.warn,
+  emerald: ZenPalette.ok,
+  crimson: ZenPalette.err,
+  crimsonBg: ZenPalette.errSoft,
+  amber: ZenPalette.warn,
+  amberBg: ZenPalette.warnSoft,
+  blue: ZenPalette.signal,
+} as const;
+
+export const Colors = {
+  light: darkTokens,
+  dark: darkTokens,
+} as const;
+
+export type ThemeColors = typeof Colors.dark;
+
+export const Radii = {
+  micro: 2,
+  control: 6,
+  card: 8,
+  overlay: 10,
+  circle: 9999,
+} as const;
 
 export const Spacing = {
   half: 2,
@@ -60,5 +79,11 @@ export const Spacing = {
   five: 32,
   six: 64,
 } as const;
+
+export const MonoFont = Platform.select({
+  ios: 'Menlo',
+  android: 'monospace',
+  default: 'monospace',
+});
 
 export const MaxContentWidth = 800;

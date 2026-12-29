@@ -1,40 +1,18 @@
 import Link from "next/link";
-import { Button } from "@workspace/ui/components/button";
 
 export default function NotFound() {
   return (
-    <div className="mx-auto w-full max-w-[1000px] px-4 py-14 sm:px-6">
-      <div className="border-border relative ml-13 border-l">
-        <div className="relative min-h-11 rounded-xl py-1.5 pr-3 pl-4">
-          <span className="text-muted-foreground absolute top-2 -left-13 w-9 text-right text-[11px] font-semibold tabular-nums">
-            12am
-          </span>
-          <span className="bg-muted border-border absolute top-2.5 -left-1.5 size-3 rounded-full border-2" />
-          <div className="text-muted-foreground text-xs opacity-60">—</div>
-        </div>
-        <div className="relative rounded-xl py-1.5 pr-3 pl-4">
-          <span className="text-muted-foreground absolute top-2 -left-13 w-9 text-right text-[11px] font-semibold tabular-nums">
-            Now
-          </span>
-          <span className="bg-primary border-primary absolute top-2.5 -left-1.5 size-3 rounded-full border-2" />
-          <div className="border-border bg-card my-1.5 rounded-xl border p-5">
-            <p className="text-muted-foreground text-[11px] font-bold tracking-widest uppercase">404</p>
-            <h1 className="mt-1 text-xl font-bold">Page not found</h1>
-            <div className="mt-4 flex gap-2">
-              <Button asChild>
-                <Link href="/">Back to today</Link>
-              </Button>
-            </div>
-          </div>
-        </div>
-        <div className="relative min-h-11 rounded-xl py-1.5 pr-3 pl-4">
-          <span className="text-muted-foreground absolute top-2 -left-13 w-9 text-right text-[11px] font-semibold tabular-nums">
-            11pm
-          </span>
-          <span className="bg-muted border-border absolute top-2.5 -left-1.5 size-3 rounded-full border-2" />
-          <div className="text-muted-foreground text-xs opacity-60">—</div>
-        </div>
-      </div>
-    </div>
+    <main className="flex min-h-screen flex-col items-center justify-center bg-background px-5 text-center text-foreground sm:px-6">
+      <p className="font-mono text-[13px] text-fg-subtle">404</p>
+      <h1 className="mt-2 text-[22px] font-normal tracking-[-0.02em] text-foreground">
+        Nothing here.
+      </h1>
+      <Link
+        href="/"
+        className="mt-5 inline-flex min-h-[44px] items-center rounded-[6px] px-2 text-[14px] font-medium text-signal underline-offset-4 transition-colors hover:underline sm:min-h-[36px]"
+      >
+        Today
+      </Link>
+    </main>
   );
 }

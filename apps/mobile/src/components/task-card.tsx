@@ -1,138 +1,95 @@
 import React from 'react';
-import {
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-  useColorScheme,
-} from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { Colors, Spacing } from '@/constants/theme';
+import { Colors, MonoFont, Spacing } from '@/constants/theme';
 import { Task } from '@/types';
-import { formatShortDate, formatTaskTime } from '@/lib/date';
+import { formatShortDate } from '@/lib/date';
 
 type Props = {
   task: Task;
   todayDateStr: string;
   onToggleDone: (task: Task) => void;
-  onRollover: (task: Task) => void;
   onOpen: (task: Task) => void;
+  showDate?: boolean;
 };
 
 export function TaskCard({
   task,
   todayDateStr,
   onToggleDone,
-  onRollover,
   onOpen,
+  showDate = false,
 }: Props) {
-  const scheme = useColorScheme();
-  const colors = Colors[scheme === 'light' ? 'light' : 'dark'];
-
-  const isOverdue = !task.done && task.date < todayDateStr;
-  const canRollover = !task.done && task.date <= todayDateStr;
-
-  const metaParts: string[] = [];
-  if (isOverdue) {
-    metaParts.push(formatShortDate(task.date));
-  }
-  if (task.time) {
-    metaParts.push(formatTaskTime(task.time));
-  }
-  const metaText = metaParts.join(' · ');
+  const colors = Colors.dark;
+  const isEarlier = !task.done && task.date < todayDateStr;
 
   return (
     <TouchableOpacity
-      activeOpacity={0.7}
-      style={[
-        styles.card,
-        {
-          backgroundColor: colors.card,
-          borderColor: colors.cardBorder,
-          shadowOpacity: scheme === 'light' ? 0.08 : 0.45,
-        },
-      ]}
+      activeOpacity={0.75}
+      style={[styles.row, { borderBottomColor: colors.borderSubtle }]}
       onPress={() => onOpen(task)}
     >
-      <View style={styles.row}>
-        <TouchableOpacity
-          hitSlop={10}
-          onPress={() => onToggleDone(task)}
+      <TouchableOpacity
+        onPress={() => onToggleDone(task)}
+        style={styles.checkboxTouch}
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: task.done }}
+        accessibilityLabel={task.title}
+      >
+        <View
           style={[
             styles.checkbox,
             {
-              borderColor: colors.emerald,
-              backgroundColor: task.done ? colors.emerald : 'transparent',
+              borderColor: task.done ? colors.ok : colors.checkboxBorder,
+              backgroundColor: task.done ? colors.ok : 'transparent',
             },
           ]}
-          accessibilityRole="checkbox"
-          accessibilityState={{ checked: task.done }}
         >
           {task.done && (
-            <Feather
-              name="check"
-              size={12}
-              color={colors.primaryForeground}
-            />
+            <Feather name="check" size={13} color={colors.signalFg} />
           )}
-        </TouchableOpacity>
+        </View>
+      </TouchableOpacity>
 
-        <View style={styles.bodyCol}>
+      <View style={styles.bodyCol}>
+        <Text
+          style={[
+            styles.title,
+            {
+              color: task.done ? colors.fgSubtle : colors.fg,
+              textDecorationLine: task.done ? 'line-through' : 'none',
+            },
+          ]}
+        >
+          {task.title}
+        </Text>
+
+        {Boolean(task.detail?.trim()) && (
           <Text
             style={[
-              styles.title,
+              styles.detail,
               {
-                color: task.done ? colors.textSecondary : colors.text,
-                textDecorationLine: task.done ? 'line-through' : 'none',
-                opacity: task.done ? 0.55 : 1,
+                color: task.done ? colors.fgSubtle : colors.fgMuted,
               },
             ]}
           >
-            {task.title}
+            {task.detail}
           </Text>
+        )}
 
-          {Boolean(task.detail?.trim()) && (
-            <Text
-              style={[
-                styles.detail,
-                {
-                  color: colors.textSecondary,
-                  opacity: task.done ? 0.5 : 1,
-                },
-              ]}
-            >
-              {task.detail}
-            </Text>
-          )}
-
-          {Boolean(metaText) && (
-            <Text
-              style={[
-                styles.meta,
-                {
-                  color: isOverdue ? colors.amber : colors.textSecondary,
-                  opacity: task.done ? 0.5 : 1,
-                },
-              ]}
-            >
-              {metaText}
-            </Text>
-          )}
-        </View>
-
-        {canRollover && (
-          <TouchableOpacity
-            hitSlop={8}
-            onPress={() => onRollover(task)}
-            style={styles.rolloverButton}
-            accessibilityLabel="Move task to tomorrow"
-          >
-            <Feather
-              name="arrow-right"
-              size={15}
-              color={colors.textSecondary}
-            />
-          </TouchableOpacity>
+        {(isEarlier || showDate || Boolean(task.time)) && (
+          <View style={styles.metaRow}>
+            {(isEarlier || showDate) && (
+              <Text style={[styles.meta, { color: colors.fgSubtle }]}>
+                {formatShortDate(task.date)}
+              </Text>
+            )}
+            {Boolean(task.time) && (
+              <Text style={[styles.meta, { color: colors.fgSubtle }]}>
+                {task.time}
+              </Text>
+            )}
+          </View>
         )}
       </View>
     </TouchableOpacity>
@@ -140,50 +97,51 @@ export function TaskCard({
 }
 
 const styles = StyleSheet.create({
-  card: {
-    marginVertical: 4,
-    padding: Spacing.three,
-    borderRadius: 20,
-    borderWidth: 1,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 14 },
-    shadowRadius: 20,
-    elevation: 4,
-  },
   row: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: Spacing.two,
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  checkboxTouch: {
+    width: 44,
+    height: 44,
+    marginLeft: -12,
+    marginTop: -11,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   checkbox: {
-    width: 18,
-    height: 18,
-    marginTop: 1,
-    borderRadius: 5,
+    width: 20,
+    height: 20,
+    borderRadius: 4,
     borderWidth: 1.5,
     justifyContent: 'center',
     alignItems: 'center',
   },
   bodyCol: {
     flex: 1,
+    marginLeft: -2,
+    gap: 2,
   },
   title: {
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: 14.5,
+    lineHeight: 21,
     fontWeight: '500',
   },
   detail: {
+    fontSize: 13,
+    lineHeight: 19,
+  },
+  metaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
     marginTop: 2,
-    fontSize: 12,
-    lineHeight: 17,
   },
   meta: {
-    marginTop: Spacing.one,
-    fontSize: 11,
+    fontFamily: MonoFont,
     fontVariant: ['tabular-nums'],
-  },
-  rolloverButton: {
-    paddingLeft: Spacing.one,
-    paddingTop: 2,
+    fontSize: 11,
   },
 });

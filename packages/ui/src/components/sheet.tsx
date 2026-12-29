@@ -17,13 +17,13 @@ function SheetContent({
     <DialogPrimitive.Dialog.Portal>
       <DialogPrimitive.Dialog.Overlay
         data-slot="sheet-overlay"
-        className="fixed inset-0 z-50 bg-black/60 backdrop-blur-[3px]"
+        className="fixed inset-0 z-50 bg-[rgba(16,16,22,0.82)] transition-opacity duration-[120ms] ease-[cubic-bezier(0.2,0,0,1)]"
       />
       <DialogPrimitive.Dialog.Content
         data-slot="sheet-content"
         className={cn(
-          "bg-popover text-popover-foreground fixed inset-x-0 bottom-0 z-50 mx-auto w-[min(390px,100%)] rounded-t-[24px] border-t border-border p-4 pb-6",
-          "sm:top-1/2 sm:bottom-auto sm:w-[min(480px,94%)] sm:-translate-y-1/2 sm:rounded-[24px] sm:border",
+          "bg-popover text-popover-foreground fixed inset-x-0 bottom-0 z-50 mx-auto w-[min(390px,100%)] rounded-t-[10px] border-t border-border p-4 pb-6 shadow-[var(--shadow-overlay)] transition-all duration-[120ms] ease-[cubic-bezier(0.2,0,0,1)]",
+          "sm:top-1/2 sm:bottom-auto sm:w-[min(480px,94%)] sm:-translate-y-1/2 sm:rounded-[10px] sm:border",
           className,
         )}
         {...props}

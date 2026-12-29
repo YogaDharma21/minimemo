@@ -1,23 +1,25 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
+  Alert,
+  Animated,
+  Image,
+  Modal,
+  Platform,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
-  ActivityIndicator,
-  useColorScheme,
-  Alert,
-  Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth, useUser } from '@clerk/expo';
 import { useMutation, useQuery } from 'convex/react';
 import { api } from '@workspace/convex/api';
 import { Feather, FontAwesome } from '@expo/vector-icons';
-import { Colors, Spacing } from '@/constants/theme';
-import { hashPin } from '@/lib/pin';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import { setCachedPinHash, clearCachedPinHash } from '@/lib/biometrics';
+import { Colors, MonoFont, Radii, Spacing } from '@/constants/theme';
+import { hashPin } from '@/lib/pin';
+import { clearCachedPinHash, setCachedPinHash } from '@/lib/biometrics';
 import {
   fromDateString,
   isValidDateString,
@@ -35,29 +37,74 @@ import { MonthView } from '@/components/month-view';
 import { YearView } from '@/components/year-view';
 import { ImportantView } from '@/components/important-view';
 import { NoteSheet, TaskDraft } from '@/components/note-sheet';
-import { PinDialog } from '@/components/pin-dialog';
+import { PinDialog, PinDialogMode } from '@/components/pin-dialog';
 import { SearchDialog } from '@/components/search-dialog';
 import { PhotoViewer } from '@/components/photo-viewer';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MONTHS = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+];
 const MONTHS_FULL = [
   'January', 'February', 'March', 'April', 'May', 'June',
   'July', 'August', 'September', 'October', 'November', 'December',
 ];
+const WEEKDAYS_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-const TAB_ITEMS: Array<{ key: TabMode; label: string }> = [
+const FILTER_ITEMS: Array<{ key: TabMode; label: string }> = [
   { key: 'all', label: 'All' },
   { key: 'notes', label: 'Notes' },
   { key: 'tasks', label: 'Tasks' },
 ];
 
+function ShimmerLines() {
+  const colors = Colors.dark;
+  const opacity = useRef(new Animated.Value(0.35)).current;
+
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(opacity, {
+          toValue: 0.9,
+          duration: 850,
+          useNativeDriver: true,
+        }),
+        Animated.timing(opacity, {
+          toValue: 0.35,
+          duration: 850,
+          useNativeDriver: true,
+        }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [opacity]);
+
+  return (
+    <View style={styles.shimmerWrap}>
+      {(['76%', '58%', '42%'] as const).map((width) => (
+        <Animated.View
+          key={width}
+          style={[
+            styles.shimmerLine,
+            {
+              width,
+              opacity,
+              backgroundColor: colors.border,
+            },
+          ]}
+        />
+      ))}
+    </View>
+  );
+}
+
 export default function HomeScreen() {
-  const scheme = useColorScheme();
-  const colors = Colors[scheme === 'light' ? 'light' : 'dark'];
+  const colors = Colors.dark;
 
   const { isLoaded, isSignedIn, userId, signOut } = useAuth();
-  useUser();
+  const { user } = useUser();
   const retryClerk = useClerkRetry();
   const [authTimedOut, setAuthTimedOut] = useState(false);
 
@@ -70,10 +117,39 @@ export default function HomeScreen() {
     return () => clearTimeout(timer);
   }, [isLoaded]);
 
+  const userInitials = useMemo(() => {
+    const first = user?.firstName?.trim()?.[0] ?? '';
+    const last = user?.lastName?.trim()?.[0] ?? '';
+    const combined = `${first}${last}`.toUpperCase();
+    if (combined) return combined;
+    const email = user?.primaryEmailAddress?.emailAddress?.trim() ?? '';
+    if (email) return email[0].toUpperCase();
+    return 'U';
+  }, [user]);
+
   const [activePinHash, setActivePinHash] = useState<string | null>(null);
   const activePinHashRef = useRef<string | null>(null);
   const [unlocked, setUnlocked] = useState(false);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [showAllHours, setShowAllHours] = useState(false);
+
+  const [toast, setToast] = useState('');
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const showToast = useCallback((message: string) => {
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    setToast(message);
+    toastTimer.current = setTimeout(() => {
+      setToast('');
+    }, 2200);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimer.current) clearTimeout(toastTimer.current);
+    };
+  }, []);
 
   const notes = useQuery(
     api.notes.listMine,
@@ -185,7 +261,7 @@ export default function HomeScreen() {
   const getUploadUrl = useMutation(api.notes.generateUploadUrl);
   const setPinHash = useMutation(api.userSettings.setPinHash);
   const verifyPin = useMutation(api.userSettings.verifyPin);
-  useMutation(api.userSettings.removePin);
+  const removePin = useMutation(api.userSettings.removePin);
 
   const [view, setView] = useState<ViewMode>('day');
   const [tabMode, setTabMode] = useState<TabMode>('all');
@@ -196,19 +272,20 @@ export default function HomeScreen() {
   const [editTask, setEditTask] = useState<Task | null>(null);
 
   const [pinOpen, setPinOpen] = useState(false);
-  const [pinMode, setPinMode] = useState<'set' | 'check'>('check');
+  const [pinMode, setPinMode] = useState<PinDialogMode>('check');
   const [pinError, setPinError] = useState('');
+  const [inlinePinError, setInlinePinError] = useState('');
   const pinResolve = useRef<((ok: boolean) => void) | null>(null);
 
   const [searchOpen, setSearchOpen] = useState(false);
-  const [viewer, setViewer] = useState<{ list: string[]; index: number } | null>(null);
+  const [viewer, setViewer] = useState<{ list: string[]; index: number } | null>(
+    null
+  );
 
+  const hasPin = Boolean(settings?.hasPin);
   const allNotes = useMemo(() => notes ?? [], [notes]);
   const allTasks = useMemo(() => tasks ?? [], [tasks]);
-  const openTaskCount = useMemo(
-    () => allTasks.filter((t) => !t.done).length,
-    [allTasks]
-  );
+  const todayDateStr = toDateString(new Date());
 
   const rawDayNotes = useMemo(
     () =>
@@ -219,15 +296,24 @@ export default function HomeScreen() {
   );
 
   const rawImportantNotes = useMemo(
-    () => allNotes.filter((n) => n.important).sort((a, b) => b.createdAt - a.createdAt),
+    () =>
+      allNotes
+        .filter((n) => n.important)
+        .sort((a, b) => b.createdAt - a.createdAt),
     [allNotes]
   );
 
   const activeNoteIds = useMemo(() => {
     const visibleActive =
-      view === 'day' ? rawDayNotes : view === 'important' ? rawImportantNotes : [];
+      view === 'day'
+        ? rawDayNotes
+        : view === 'important'
+          ? rawImportantNotes
+          : [];
     const ids = visibleActive
-      .filter((n) => !n.isLocked && (!n.important || unlocked) && n.photoIds.length > 0)
+      .filter(
+        (n) => !n.isLocked && (!n.important || unlocked) && n.photoIds.length > 0
+      )
       .map((n) => n._id);
     if (
       editNote &&
@@ -278,6 +364,19 @@ export default function HomeScreen() {
     };
   }, [editNote, photoUrlMap]);
 
+  const dayItemCount = useMemo(() => {
+    const cursorDateStr = toDateString(cursor);
+    const noteCount = tabMode === 'tasks' ? 0 : rawDayNotes.length;
+    const taskCount =
+      tabMode === 'notes'
+        ? 0
+        : allTasks.filter((t) => {
+            if (t.date === cursorDateStr) return true;
+            return cursorDateStr === todayDateStr && !t.done && t.date < todayDateStr;
+          }).length;
+    return noteCount + taskCount;
+  }, [tabMode, rawDayNotes, allTasks, cursor, todayDateStr]);
+
   const shift = useCallback(
     (d: number) => {
       setCursor((c) => {
@@ -322,8 +421,8 @@ export default function HomeScreen() {
   }, []);
 
   const askPin = useCallback(
-    (mode: 'set' | 'check'): Promise<boolean> => {
-      if (unlocked) return Promise.resolve(true);
+    (mode: PinDialogMode): Promise<boolean> => {
+      if (mode === 'check' && unlocked) return Promise.resolve(true);
       setPinMode(mode);
       setPinError('');
       setPinOpen(true);
@@ -336,15 +435,24 @@ export default function HomeScreen() {
 
   const closePin = (ok: boolean) => {
     setPinOpen(false);
+    setPinError('');
     pinResolve.current?.(ok);
     pinResolve.current = null;
   };
 
+  const lockVault = useCallback(() => {
+    activePinHashRef.current = null;
+    setActivePinHash(null);
+    setUnlocked(false);
+    setInlinePinError('');
+    showToast('Vault locked');
+  }, [showToast]);
+
   const submitPin = async (pinValue: string) => {
     if (!userId) return;
-    if (pinMode === 'set') {
+    if (pinMode === 'set' || pinMode === 'reset' || pinMode === 'manage') {
       if (pinValue.length < 4) {
-        setPinError('4 characters or more.');
+        setPinError('Four characters or more.');
         return;
       }
       const hash = await hashPin(userId, pinValue);
@@ -353,9 +461,12 @@ export default function HomeScreen() {
       await setCachedPinHash(userId, hash);
       setActivePinHash(hash);
       setUnlocked(true);
+      setInlinePinError('');
       closePin(true);
+      showToast(pinMode === 'reset' ? 'PIN reset' : 'PIN saved');
       return;
     }
+
     const hash = await hashPin(userId, pinValue);
     const ok = await verifyPin({ pinHash: hash });
     if (ok) {
@@ -363,9 +474,25 @@ export default function HomeScreen() {
       await setCachedPinHash(userId, hash);
       setActivePinHash(hash);
       setUnlocked(true);
+      setInlinePinError('');
       closePin(true);
     } else {
       setPinError('Wrong PIN.');
+    }
+  };
+
+  const submitInlineUnlock = async (pinValue: string) => {
+    if (!userId) return;
+    const hash = await hashPin(userId, pinValue);
+    const ok = await verifyPin({ pinHash: hash });
+    if (ok) {
+      activePinHashRef.current = hash;
+      await setCachedPinHash(userId, hash);
+      setActivePinHash(hash);
+      setUnlocked(true);
+      setInlinePinError('');
+    } else {
+      setInlinePinError('Wrong PIN.');
     }
   };
 
@@ -376,30 +503,68 @@ export default function HomeScreen() {
       activePinHashRef.current = cachedHash;
       setActivePinHash(cachedHash);
       setUnlocked(true);
+      setInlinePinError('');
       closePin(true);
     } else {
       await clearCachedPinHash(userId);
-      setPinError('PIN changed. Please enter PIN.');
+      setPinError('Wrong PIN.');
+      setInlinePinError('Wrong PIN.');
+    }
+  };
+
+  const handleRemovePin = async () => {
+    if (!userId) return;
+    try {
+      await removePin({ pinHash: activePinHashRef.current ?? undefined });
+      activePinHashRef.current = null;
+      await clearCachedPinHash(userId);
+      setActivePinHash(null);
+      setUnlocked(false);
+      setInlinePinError('');
+      closePin(false);
+      showToast('PIN removed');
+    } catch {
+      setPinError('Wrong PIN.');
     }
   };
 
   const needPin = useCallback(async (): Promise<boolean> => {
     if (unlocked && activePinHashRef.current) return true;
-    if (!settings?.hasPin) return askPin('set');
+    if (!hasPin) return askPin('set');
     return askPin('check');
-  }, [unlocked, settings, askPin]);
+  }, [unlocked, hasPin, askPin]);
 
   const openImportant = async () => {
     if (view === 'important') {
       setView('day');
       return;
     }
-    if (await needPin()) setView('important');
+    setInlinePinError('');
+    if (!hasPin) {
+      const ok = await askPin('set');
+      if (!ok) return;
+    }
+    setView('important');
+  };
+
+  const openPinSettings = async () => {
+    setMenuOpen(false);
+    if (!hasPin) {
+      await askPin('set');
+      return;
+    }
+    if (!unlocked) {
+      const ok = await askPin('check');
+      if (!ok) return;
+    }
+    await askPin('manage');
   };
 
   const toggleStar = async (note: Note) => {
     try {
-      if ((note.isLocked || !note.important || !unlocked) && !(await needPin())) return;
+      if ((note.isLocked || !note.important || !unlocked) && !(await needPin())) {
+        return;
+      }
       await setImportant({
         id: note._id as any,
         important: !note.important,
@@ -431,7 +596,11 @@ export default function HomeScreen() {
   useEffect(() => {
     if (!sheetOpen || !editNote) return;
     const current = allNotes.find((n) => n._id === editNote._id);
-    if (current && !current.isLocked && editNote.isLocked) {
+    if (
+      current &&
+      !current.isLocked &&
+      (editNote.isLocked || current.important !== editNote.important)
+    ) {
       setEditNote(current);
     }
   }, [allNotes, editNote, sheetOpen]);
@@ -490,6 +659,27 @@ export default function HomeScreen() {
     return true;
   };
 
+  const handleToggleChecklist = async (note: Note, lineIndex: number) => {
+    if (note.isLocked || (note.important && !unlocked)) return;
+    const lines = note.body.split('\n');
+    const line = lines[lineIndex];
+    if (line === undefined) return;
+    const match = /^(\s*[-*]\s+)\[([ xX])\](\s?.*)$/.exec(line);
+    if (!match) return;
+    const nextState = match[2].toLowerCase() === 'x' ? ' ' : 'x';
+    lines[lineIndex] = `${match[1]}[${nextState}]${match[3]}`;
+    try {
+      await updateNote({
+        id: note._id as any,
+        body: lines.join('\n'),
+        photoIds: note.photoIds as any,
+        pinHash: activePinHashRef.current ?? undefined,
+      });
+    } catch (err: any) {
+      Alert.alert('Error', err?.message || 'Could not update note');
+    }
+  };
+
   const handleDeleteNote = async (id: string) => {
     const note =
       allNotes.find((n) => n._id === id) ??
@@ -534,8 +724,6 @@ export default function HomeScreen() {
     return true;
   };
 
-  const todayDateStr = toDateString(new Date());
-
   const handleToggleTaskDone = async (t: Task) => {
     try {
       await toggleTaskDone({ id: t._id as any });
@@ -547,13 +735,10 @@ export default function HomeScreen() {
   const handleRolloverTask = async (t: Task) => {
     try {
       await rolloverTaskTomorrow({ id: t._id as any, todayDate: todayDateStr });
+      showToast('Moved to tomorrow');
     } catch (err: any) {
       Alert.alert('Error', err?.message || 'Could not move task');
     }
-  };
-
-  const handleSignOut = () => {
-    setConfirmSignOut(true);
   };
 
   const onConfirmSignOut = async () => {
@@ -565,43 +750,43 @@ export default function HomeScreen() {
     signOut();
   };
 
+  const openComposer = () => {
+    setEditNote(null);
+    setEditTask(null);
+    setSheetOpen(true);
+  };
+
   if (!isLoaded) {
     return (
-      <View style={[styles.centered, { backgroundColor: colors.background, padding: 24 }]}>
+      <View style={[styles.centered, { backgroundColor: colors.bg }]}>
         <Image
-          source={
-            scheme === 'light'
-              ? require('../../assets/images/splash-icon.png')
-              : require('../../assets/images/splash-icon-dark.png')
-          }
-          style={{ width: 64, height: 64, marginBottom: 16 }}
+          source={require('../../assets/images/splash-icon-dark.png')}
+          style={styles.splashIcon}
           resizeMode="contain"
         />
-        <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={{ marginTop: 14, fontSize: 13, color: colors.textSecondary }}>
-          Loading MiniMemo...
+        <ActivityIndicator
+          size={Platform.OS === 'android' ? 20 : 'small'}
+          color={colors.fgMuted}
+        />
+        <Text style={[styles.loadingLabel, { color: colors.fgMuted }]}>
+          Loading MiniMemo
         </Text>
-        {authTimedOut ? (
+        {authTimedOut && (
           <TouchableOpacity
             onPress={() => {
               setAuthTimedOut(false);
               retryClerk();
             }}
-            style={{
-              marginTop: 20,
-              paddingHorizontal: 20,
-              paddingVertical: 10,
-              borderRadius: 10,
-              borderWidth: 1,
-              borderColor: colors.border,
-              backgroundColor: colors.card,
-            }}
+            style={[
+              styles.retryBtn,
+              { borderColor: colors.border, backgroundColor: colors.surface },
+            ]}
           >
-            <Text style={{ fontSize: 13, fontWeight: '600', color: colors.text }}>
+            <Text style={[styles.retryBtnText, { color: colors.fg }]}>
               Retry connection
             </Text>
           </TouchableOpacity>
-        ) : null}
+        )}
       </View>
     );
   }
@@ -610,197 +795,187 @@ export default function HomeScreen() {
     return <AuthView />;
   }
 
-  const offToday = !(sameDay(cursor, new Date()) && view === 'day');
+  const isToday = sameDay(cursor, new Date()) && view === 'day';
+  const showTodayLink = view !== 'important' && !isToday;
 
-  const dateHeading =
+  const headingTitle =
     view === 'day'
-      ? cursor.toDateString()
+      ? `${WEEKDAYS_SHORT[cursor.getDay()]}, ${MONTHS[cursor.getMonth()]} ${cursor.getDate()}`
       : view === 'month'
         ? `${MONTHS_FULL[cursor.getMonth()]} ${cursor.getFullYear()}`
         : view === 'year'
           ? String(cursor.getFullYear())
-          : `Important · ${importantNotes.length}`;
+          : 'Important';
+
+  const headingCount =
+    view === 'day'
+      ? dayItemCount > 0
+        ? String(dayItemCount)
+        : ''
+      : view === 'important' && (!hasPin || unlocked)
+        ? String(importantNotes.length)
+        : '';
 
   return (
     <SafeAreaView
-      style={[styles.root, { backgroundColor: colors.background }]}
+      style={[styles.root, { backgroundColor: colors.bg }]}
       edges={['top', 'bottom', 'left', 'right']}
     >
-      <View style={[styles.header, { borderBottomColor: colors.border }]}>
-        <View style={styles.topRow}>
+      <View style={[styles.header, { borderBottomColor: colors.borderSubtle }]}>
+        <View style={styles.headerLeft}>
           <View style={styles.breadcrumb}>
-            <TouchableOpacity onPress={() => setView('year')} hitSlop={6}>
-              <Text style={[styles.breadText, { color: colors.textSecondary }]}>
+            <TouchableOpacity
+              style={styles.breadBtn}
+              onPress={() => setView('year')}
+              hitSlop={4}
+            >
+              <Text style={[styles.breadText, { color: colors.fgMuted }]}>
                 {cursor.getFullYear()}
               </Text>
             </TouchableOpacity>
-            <Text style={[styles.breadSlash, { color: colors.textSecondary }]}>/</Text>
-            <TouchableOpacity onPress={() => setView('month')} hitSlop={6}>
-              <Text style={[styles.breadText, { color: colors.textSecondary }]}>
+            <Text style={[styles.breadSlash, { color: colors.fgGhost }]}>/</Text>
+            <TouchableOpacity
+              style={styles.breadBtn}
+              onPress={() => setView('month')}
+              hitSlop={4}
+            >
+              <Text style={[styles.breadText, { color: colors.fgMuted }]}>
                 {MONTHS[cursor.getMonth()]}
               </Text>
             </TouchableOpacity>
-            <Text style={[styles.breadSlash, { color: colors.textSecondary }]}>/</Text>
-            <TouchableOpacity onPress={() => setView('day')} hitSlop={6}>
-              <Text style={[styles.breadText, { color: colors.textSecondary }]}>
-                {cursor.getDate()}
+            <Text style={[styles.breadSlash, { color: colors.fgGhost }]}>/</Text>
+            <TouchableOpacity
+              style={styles.breadBtn}
+              onPress={() => setView('day')}
+              hitSlop={4}
+            >
+              <Text style={[styles.breadText, { color: colors.fg }]}>
+                {String(cursor.getDate()).padStart(2, '0')}
               </Text>
             </TouchableOpacity>
           </View>
 
+          {view !== 'important' && (
+            <View style={styles.chevrons}>
+              <TouchableOpacity
+                style={styles.headerSmallBtn}
+                onPress={() => shift(-1)}
+                hitSlop={6}
+                accessibilityLabel="Previous"
+              >
+                <Feather name="chevron-left" size={16} color={colors.fgMuted} />
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.headerSmallBtn}
+                onPress={() => shift(1)}
+                hitSlop={6}
+                accessibilityLabel="Next"
+              >
+                <Feather name="chevron-right" size={16} color={colors.fgMuted} />
+              </TouchableOpacity>
+            </View>
+          )}
+
+          {showTodayLink && (
+            <TouchableOpacity
+              style={styles.todayBtn}
+              onPress={() => {
+                setCursor(new Date());
+                setView('day');
+              }}
+              hitSlop={6}
+            >
+              <Text style={[styles.todayText, { color: colors.signal }]}>
+                Today
+              </Text>
+            </TouchableOpacity>
+          )}
+        </View>
+
+        <View style={styles.headerRight}>
           <TouchableOpacity
-            style={[styles.userButton, { backgroundColor: colors.backgroundElement }]}
-            onPress={handleSignOut}
-            hitSlop={6}
+            style={styles.headerIconBtn}
+            onPress={() => setSearchOpen(true)}
+            hitSlop={4}
+            accessibilityLabel="Search"
           >
-            <Feather name="user" size={14} color={colors.text} />
+            <Feather name="search" size={16} color={colors.fgMuted} />
           </TouchableOpacity>
-        </View>
 
-        <View style={styles.bottomRow}>
-          <View style={styles.actionGroup}>
-            {view !== 'important' && view !== 'year' && (
-              <TouchableOpacity
-                style={[styles.iconButton, { backgroundColor: colors.backgroundElement }]}
-                onPress={() => drill(view === 'day' ? 'month' : 'year')}
-                hitSlop={6}
-              >
-                <Feather name="arrow-up" size={16} color={colors.text} />
-              </TouchableOpacity>
-            )}
-
-            <TouchableOpacity
-              style={[
-                styles.iconButton,
-                {
-                  backgroundColor:
-                    view === 'important' ? colors.primary : colors.backgroundElement,
-                },
-              ]}
-              onPress={openImportant}
-              hitSlop={6}
-            >
-              {view === 'important' ? (
-                <FontAwesome name="star" size={15} color={colors.primaryForeground} />
-              ) : (
-                <Feather name="star" size={15} color={colors.text} />
-              )}
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[
-                styles.iconButton,
-                {
-                  backgroundColor:
-                    searchOpen ? colors.primary : colors.backgroundElement,
-                },
-              ]}
-              onPress={() => setSearchOpen(true)}
-              hitSlop={6}
-            >
-              <Feather
-                name="search"
-                size={15}
-                color={searchOpen ? colors.primaryForeground : colors.text}
-              />
-            </TouchableOpacity>
-          </View>
-
-          <Text
-            numberOfLines={1}
-            style={[styles.dateHeading, { color: colors.textSecondary }]}
+          <TouchableOpacity
+            style={styles.headerIconBtn}
+            onPress={openImportant}
+            hitSlop={4}
+            accessibilityLabel="Important"
           >
-            {dateHeading}
-          </Text>
-
-          <View style={styles.actionGroup}>
             {view === 'important' ? (
-              <TouchableOpacity
-                style={[styles.iconButton, { backgroundColor: colors.backgroundElement }]}
-                onPress={() => {
-                  activePinHashRef.current = null;
-                  setActivePinHash(null);
-                  setUnlocked(false);
-                  setView('day');
-                }}
-                hitSlop={6}
-              >
-                <Feather name="lock" size={16} color={colors.text} />
-              </TouchableOpacity>
+              <FontAwesome name="star" size={16} color={colors.signal} />
             ) : (
-              <>
-                <TouchableOpacity
-                  style={[styles.iconButton, { backgroundColor: colors.backgroundElement }]}
-                  onPress={() => shift(-1)}
-                  hitSlop={6}
-                >
-                  <Feather name="chevron-left" size={16} color={colors.text} />
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[styles.iconButton, { backgroundColor: colors.backgroundElement }]}
-                  onPress={() => shift(1)}
-                  hitSlop={6}
-                >
-                  <Feather name="chevron-right" size={16} color={colors.text} />
-                </TouchableOpacity>
-              </>
+              <Feather name="star" size={16} color={colors.fgMuted} />
             )}
-          </View>
-        </View>
+          </TouchableOpacity>
 
-        <View style={styles.tabsRow}>
-          {TAB_ITEMS.map((tab) => {
-            const active = tabMode === tab.key;
-            return (
-              <TouchableOpacity
-                key={tab.key}
-                onPress={() => {
-                  setTabMode(tab.key);
-                  if (view === 'important') {
-                    setView('day');
-                  }
-                }}
-                hitSlop={6}
-                style={[
-                  styles.tabItem,
-                  {
-                    borderBottomColor: active ? colors.primary : 'transparent',
-                  },
-                ]}
-              >
-                <View style={styles.tabLabelRow}>
-                  <Text
-                    style={[
-                      styles.tabText,
-                      {
-                        color: active ? colors.text : colors.textSecondary,
-                        fontWeight: active ? '600' : '500',
-                      },
-                    ]}
-                  >
-                    {tab.label}
-                  </Text>
-                  {tab.key === 'tasks' && openTaskCount > 0 && (
-                    <Text
-                      style={[
-                        styles.tabCount,
-                        { color: active ? colors.text : colors.textSecondary },
-                      ]}
-                    >
-                      {openTaskCount}
-                    </Text>
-                  )}
-                </View>
-              </TouchableOpacity>
-            );
-          })}
+          <TouchableOpacity
+            style={styles.avatarTouch}
+            onPress={() => setMenuOpen(true)}
+            hitSlop={4}
+            accessibilityLabel="Account menu"
+          >
+            <View
+              style={[
+                styles.avatarCircle,
+                { backgroundColor: colors.surface, borderColor: colors.border },
+              ]}
+            >
+              <Text style={[styles.avatarText, { color: colors.fg }]}>
+                {userInitials}
+              </Text>
+            </View>
+          </TouchableOpacity>
         </View>
       </View>
 
-      {notes === undefined || tasks === undefined ? (
-        <View style={styles.centered}>
-          <ActivityIndicator size="small" color={colors.primary} />
+      <View style={styles.headingBar}>
+        <View style={styles.headingLeft}>
+          <Text style={[styles.headingTitle, { color: colors.fg }]}>
+            {headingTitle}
+          </Text>
+          {Boolean(headingCount) && (
+            <Text style={[styles.headingCount, { color: colors.fgSubtle }]}>
+              {headingCount}
+            </Text>
+          )}
+          {view === 'important' && hasPin && unlocked && (
+            <TouchableOpacity
+              style={styles.lockHeadingBtn}
+              onPress={lockVault}
+              accessibilityLabel="Lock vault"
+            >
+              <Feather name="lock" size={15} color={colors.fgSubtle} />
+            </TouchableOpacity>
+          )}
         </View>
+
+        {tabMode !== 'all' && view !== 'important' && (
+          <TouchableOpacity
+            style={[
+              styles.filterChip,
+              { backgroundColor: colors.signalSoft },
+            ]}
+            onPress={() => setTabMode('all')}
+            activeOpacity={0.75}
+            accessibilityLabel="Clear filter"
+          >
+            <Text style={[styles.filterChipText, { color: colors.signal }]}>
+              {tabMode === 'notes' ? 'Notes' : 'Tasks'}
+            </Text>
+            <Feather name="x" size={12} color={colors.signal} />
+          </TouchableOpacity>
+        )}
+      </View>
+
+      {notes === undefined || tasks === undefined ? (
+        <ShimmerLines />
       ) : (
         <GestureDetector gesture={panGesture}>
           <View style={styles.content}>
@@ -811,12 +986,15 @@ export default function HomeScreen() {
                 tabMode={tabMode}
                 cursor={cursor}
                 todayDateStr={todayDateStr}
+                showAllHours={showAllHours}
+                onToggleShowAllHours={() => setShowAllHours((prev) => !prev)}
                 onStar={toggleStar}
                 onOpen={handleOpenNote}
                 onViewer={(list, i) => setViewer({ list, index: i })}
+                onToggleChecklist={handleToggleChecklist}
+                onWrite={openComposer}
                 unlocked={unlocked}
                 onToggleTaskDone={handleToggleTaskDone}
-                onRolloverTask={handleRolloverTask}
                 onOpenTask={handleOpenTask}
               />
             )}
@@ -843,42 +1021,170 @@ export default function HomeScreen() {
             {view === 'important' && (
               <ImportantView
                 notes={importantNotes}
+                hasPin={hasPin}
+                unlocked={unlocked}
+                userId={userId ?? undefined}
+                pinError={inlinePinError}
+                onUnlock={submitInlineUnlock}
+                onBiometricSuccess={submitBiometricHash}
+                onForgotPin={() => {
+                  setInlinePinError('');
+                  void askPin('reset');
+                }}
                 onStar={toggleStar}
                 onOpen={handleOpenNote}
                 onViewer={(list, i) => setViewer({ list, index: i })}
-                unlocked={unlocked}
+                onToggleChecklist={handleToggleChecklist}
               />
             )}
           </View>
         </GestureDetector>
       )}
 
-      {offToday && view !== 'important' && (
-        <TouchableOpacity
-          style={[styles.backToday, { backgroundColor: colors.primary }]}
-          onPress={() => {
-            setCursor(new Date());
-            setView('day');
-          }}
-          activeOpacity={0.8}
+      {Boolean(toast) && (
+        <View
+          pointerEvents="none"
+          style={[
+            styles.toast,
+            { backgroundColor: colors.card, borderColor: colors.border },
+          ]}
         >
-          <Text style={[styles.backTodayText, { color: colors.primaryForeground }]}>
-            Back to today
-          </Text>
-        </TouchableOpacity>
+          <Text style={[styles.toastText, { color: colors.fg }]}>{toast}</Text>
+        </View>
       )}
 
       <TouchableOpacity
-        style={[styles.fab, { backgroundColor: colors.primary }]}
-        onPress={() => {
-          setEditNote(null);
-          setEditTask(null);
-          setSheetOpen(true);
-        }}
+        style={[
+          styles.fab,
+          { backgroundColor: colors.surface, borderColor: colors.fabBorder },
+        ]}
+        onPress={openComposer}
         activeOpacity={0.8}
+        accessibilityLabel="New entry"
       >
-        <Feather name="plus" size={24} color={colors.primaryForeground} />
+        <Feather name="plus" size={22} color={colors.fg} />
       </TouchableOpacity>
+
+      <Modal
+        visible={menuOpen}
+        animationType="fade"
+        transparent
+        onRequestClose={() => setMenuOpen(false)}
+      >
+        <TouchableOpacity
+          style={[styles.menuBackdrop, { backgroundColor: colors.backdrop }]}
+          activeOpacity={1}
+          onPress={() => setMenuOpen(false)}
+        >
+          <TouchableOpacity
+            activeOpacity={1}
+            style={[
+              styles.menuCard,
+              { backgroundColor: colors.card, borderColor: colors.border },
+            ]}
+          >
+            <Text style={[styles.menuSectionLabel, { color: colors.fgSubtle }]}>
+              Filter
+            </Text>
+            {FILTER_ITEMS.map((item) => {
+              const active = tabMode === item.key;
+              return (
+                <TouchableOpacity
+                  key={item.key}
+                  style={styles.menuRow}
+                  onPress={() => {
+                    setTabMode(item.key);
+                    if (view === 'important') setView('day');
+                    setMenuOpen(false);
+                  }}
+                >
+                  <Text style={[styles.menuRowText, { color: colors.fg }]}>
+                    {item.label}
+                  </Text>
+                  {active && (
+                    <Text style={[styles.menuStatus, { color: colors.signal }]}>
+                      On
+                    </Text>
+                  )}
+                </TouchableOpacity>
+              );
+            })}
+
+            <View
+              style={[
+                styles.menuDivider,
+                { backgroundColor: colors.borderSubtle },
+              ]}
+            />
+
+            <TouchableOpacity
+              style={styles.menuRow}
+              onPress={() => {
+                setShowAllHours((prev) => !prev);
+                setMenuOpen(false);
+              }}
+            >
+              <Text style={[styles.menuRowText, { color: colors.fg }]}>
+                Show all 24h
+              </Text>
+              <Text
+                style={[
+                  styles.menuStatus,
+                  { color: showAllHours ? colors.signal : colors.fgSubtle },
+                ]}
+              >
+                {showAllHours ? 'On' : 'Off'}
+              </Text>
+            </TouchableOpacity>
+
+            <View
+              style={[
+                styles.menuDivider,
+                { backgroundColor: colors.borderSubtle },
+              ]}
+            />
+
+            <TouchableOpacity style={styles.menuRow} onPress={openPinSettings}>
+              <Text style={[styles.menuRowText, { color: colors.fg }]}>
+                PIN Settings
+              </Text>
+            </TouchableOpacity>
+
+            {hasPin && unlocked && (
+              <TouchableOpacity
+                style={styles.menuRow}
+                onPress={() => {
+                  setMenuOpen(false);
+                  lockVault();
+                }}
+              >
+                <Text style={[styles.menuRowText, { color: colors.fg }]}>
+                  Lock vault
+                </Text>
+              </TouchableOpacity>
+            )}
+
+            <View
+              style={[
+                styles.menuDivider,
+                { backgroundColor: colors.borderSubtle },
+              ]}
+            />
+
+            <TouchableOpacity
+              style={styles.menuRow}
+              onPress={() => {
+                setMenuOpen(false);
+                setConfirmSignOut(true);
+              }}
+            >
+              <Text style={[styles.menuRowText, { color: colors.err }]}>
+                Sign out
+              </Text>
+            </TouchableOpacity>
+          </TouchableOpacity>
+        </TouchableOpacity>
+      </Modal>
 
       <NoteSheet
         visible={sheetOpen}
@@ -886,20 +1192,29 @@ export default function HomeScreen() {
         editTask={editTask}
         tabMode={tabMode}
         cursor={cursor}
+        todayDateStr={todayDateStr}
         onClose={() => setSheetOpen(false)}
         onSaveNote={handleSaveNote}
         onDeleteNote={handleDeleteNote}
         onSaveTask={handleSaveTask}
         onDeleteTask={handleDeleteTask}
+        onToggleStar={toggleStar}
+        onRolloverTask={handleRolloverTask}
       />
 
       <PinDialog
         visible={pinOpen}
         mode={pinMode}
+        hasPin={hasPin}
         error={pinError}
         userId={userId ?? undefined}
         onCancel={() => closePin(false)}
         onSubmit={submitPin}
+        onRemovePin={handleRemovePin}
+        onForgotPin={() => {
+          setPinError('');
+          setPinMode('reset');
+        }}
         onBiometricSuccess={submitBiometricHash}
       />
 
@@ -939,7 +1254,7 @@ export default function HomeScreen() {
       <ConfirmDialog
         visible={confirmSignOut}
         title="Sign out"
-        message="Are you sure you want to sign out?"
+        message="Sign out of MiniMemo?"
         confirmText="Sign out"
         cancelText="Cancel"
         isDestructive
@@ -958,119 +1273,225 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
+    padding: Spacing.four,
+    gap: Spacing.three,
+  },
+  splashIcon: {
+    width: 52,
+    height: 52,
+    marginBottom: Spacing.one,
+  },
+  loadingLabel: {
+    fontFamily: MonoFont,
+    fontSize: 12,
+  },
+  retryBtn: {
+    marginTop: Spacing.two,
+    minHeight: 44,
+    paddingHorizontal: Spacing.four,
+    borderRadius: Radii.control,
+    borderWidth: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  retryBtnText: {
+    fontSize: 13.5,
+    fontWeight: '500',
   },
   header: {
+    height: 48,
     paddingHorizontal: Spacing.three,
-    paddingTop: Spacing.two,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  topRow: {
+  headerLeft: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: Spacing.two,
+    gap: 6,
+    flexShrink: 1,
   },
   breadcrumb: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 2,
+  },
+  breadBtn: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: 1,
   },
   breadText: {
-    fontSize: 13,
-    fontWeight: '600',
+    fontFamily: MonoFont,
     fontVariant: ['tabular-nums'],
+    fontSize: 12,
   },
   breadSlash: {
-    fontSize: 12,
-    opacity: 0.4,
+    fontFamily: MonoFont,
+    fontSize: 11,
   },
-  userButton: {
+  chevrons: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginLeft: 2,
+  },
+  headerSmallBtn: {
     width: 28,
-    height: 28,
-    borderRadius: 14,
+    height: 44,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  bottomRow: {
+  todayBtn: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+  },
+  todayText: {
+    fontSize: 12,
+    fontWeight: '500',
+  },
+  headerRight: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
   },
-  actionGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  iconButton: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+  headerIconBtn: {
+    width: 34,
+    height: 44,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  dateHeading: {
-    fontSize: 13,
+  avatarTouch: {
+    width: 36,
+    height: 44,
+    justifyContent: 'center',
+    alignItems: 'flex-end',
+  },
+  avatarCircle: {
+    width: 26,
+    height: 26,
+    borderRadius: Radii.circle,
+    borderWidth: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  avatarText: {
+    fontFamily: MonoFont,
+    fontSize: 10,
     fontWeight: '600',
   },
-  tabsRow: {
+  headingBar: {
+    paddingHorizontal: Spacing.three,
+    paddingTop: 14,
+    paddingBottom: 6,
     flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.two,
+  },
+  headingLeft: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 10,
+  },
+  headingTitle: {
+    fontSize: 23,
+    fontWeight: '600',
+    letterSpacing: -0.4,
+  },
+  headingCount: {
+    fontFamily: MonoFont,
+    fontVariant: ['tabular-nums'],
+    fontSize: 12,
+  },
+  lockHeadingBtn: {
+    minWidth: 44,
+    minHeight: 44,
     justifyContent: 'center',
     alignItems: 'center',
-    gap: Spacing.four,
-    marginTop: Spacing.two,
+    alignSelf: 'center',
   },
-  tabItem: {
-    paddingVertical: 8,
-    paddingHorizontal: Spacing.one,
-    borderBottomWidth: 2,
-  },
-  tabLabelRow: {
+  filterChip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
+    paddingHorizontal: 10,
+    minHeight: 30,
+    borderRadius: Radii.control,
   },
-  tabText: {
-    fontSize: 13,
-  },
-  tabCount: {
+  filterChipText: {
     fontSize: 12,
-    fontWeight: '600',
-    fontVariant: ['tabular-nums'],
+    fontWeight: '500',
   },
   content: {
     flex: 1,
-    paddingTop: Spacing.two,
   },
-  backToday: {
+  shimmerWrap: {
+    paddingHorizontal: Spacing.three,
+    paddingTop: Spacing.four,
+    gap: 20,
+  },
+  shimmerLine: {
+    height: 1,
+  },
+  toast: {
     position: 'absolute',
-    bottom: 90,
+    bottom: 88,
     alignSelf: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 20,
-    elevation: 4,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 4,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: Radii.control,
+    borderWidth: 1,
   },
-  backTodayText: {
-    fontSize: 13,
-    fontWeight: '700',
+  toastText: {
+    fontSize: 12.5,
   },
   fab: {
     position: 'absolute',
     bottom: 24,
     right: 20,
-    width: 56,
-    height: 56,
-    borderRadius: 28,
+    width: 48,
+    height: 48,
+    borderRadius: Radii.circle,
+    borderWidth: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    elevation: 6,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.25,
-    shadowRadius: 5,
+  },
+  menuBackdrop: {
+    flex: 1,
+    alignItems: 'flex-end',
+    paddingTop: 58,
+    paddingRight: Spacing.three,
+  },
+  menuCard: {
+    width: 210,
+    borderRadius: Radii.overlay,
+    borderWidth: 1,
+    paddingVertical: 6,
+  },
+  menuSectionLabel: {
+    fontFamily: MonoFont,
+    fontSize: 11,
+    paddingHorizontal: 14,
+    paddingTop: 6,
+    paddingBottom: 2,
+  },
+  menuRow: {
+    minHeight: 44,
+    paddingHorizontal: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  menuRowText: {
+    fontSize: 14,
+  },
+  menuStatus: {
+    fontFamily: MonoFont,
+    fontSize: 11,
+  },
+  menuDivider: {
+    height: StyleSheet.hairlineWidth,
+    marginVertical: 4,
   },
 });

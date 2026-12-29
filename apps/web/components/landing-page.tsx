@@ -1,313 +1,237 @@
-"use client"
+"use client";
 
-import { useState } from "react"
-import Image from "next/image"
-import { SignInButton } from "@clerk/nextjs"
-import {
-  ArrowRight,
-  ChevronRight,
-  ImagePlus,
-  Lock,
-  Star,
-} from "lucide-react"
-import { Button } from "@workspace/ui/components/button"
-import { Card, CardContent } from "@workspace/ui/components/card"
+import { useState } from "react";
+import { SignInButton } from "@clerk/nextjs";
+import { Lock } from "lucide-react";
+
+type PreviewTab = "day" | "month" | "year" | "important";
+
+const TABS: { id: PreviewTab; label: string }[] = [
+  { id: "day", label: "Day" },
+  { id: "month", label: "Month" },
+  { id: "year", label: "Year" },
+  { id: "important", label: "Important" },
+];
+
+const MONTH_ROWS = [
+  { date: "Oct 22", title: "Walked before coffee", count: "3" },
+  { date: "Oct 19", title: "Sunday reset and desk cleanup", count: "2" },
+  { date: "Oct 16", title: "Notes from the evening train", count: "1" },
+  { date: "Oct 12", title: "Reading list for winter", count: "4" },
+  { date: "Oct 07", title: "Quiet dinner at home", count: "2" },
+  { date: "Oct 03", title: "First rain of the month", count: "1" },
+];
+
+const YEAR_ROWS = [
+  { month: "October", count: "24" },
+  { month: "September", count: "19" },
+  { month: "August", count: "31" },
+  { month: "July", count: "15" },
+  { month: "June", count: "22" },
+];
 
 export function LandingPage() {
-  const [activeTab, setActiveTab] = useState<"day" | "month" | "year" | "important">("day")
+  const [activeTab, setActiveTab] = useState<PreviewTab>("day");
 
   return (
-    <div className="relative min-h-screen bg-background text-foreground antialiased selection:bg-muted selection:text-foreground">
-      {/* Top Navigation */}
-      <header className="sticky top-0 z-30 border-b border-border bg-background">
-        <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-4 sm:px-6">
+    <div className="min-h-screen bg-background text-foreground">
+      <header className="sticky top-0 z-30 border-b border-border-subtle bg-background">
+        <div className="mx-auto flex h-[56px] max-w-[960px] items-center justify-between px-5 sm:px-6">
           <div className="flex items-center gap-2.5">
-            <Image
-              src="/logo.png"
+            <img
+              src="/splash-icon-dark.png"
               alt="MiniMemo"
-              width={26}
-              height={26}
-              className="size-6.5 rounded-md object-contain"
-              priority
+              width={20}
+              height={20}
+              className="size-5 rounded-[4px] object-contain"
             />
-            <span className="text-base font-semibold tracking-tight">MiniMemo</span>
+            <span className="text-[14px] font-medium tracking-[-0.01em] text-foreground">
+              MiniMemo
+            </span>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3">
-            <SignInButton mode="modal">
-              <Button variant="ghost" size="sm" className="text-xs sm:text-sm font-medium">
-                Sign in
-              </Button>
-            </SignInButton>
-
-            <SignInButton mode="modal">
-              <Button size="sm" className="gap-1.5 text-xs sm:text-sm font-medium shadow-xs">
-                <span>Get started</span>
-                <ArrowRight className="size-3.5" />
-              </Button>
-            </SignInButton>
-          </div>
+          <SignInButton mode="modal">
+            <button
+              type="button"
+              className="inline-flex h-[44px] items-center rounded-[6px] px-3 text-[13px] font-medium text-fg-muted transition-colors duration-[120ms] ease-zen hover:bg-surface hover:text-foreground active:scale-[0.98] sm:h-9"
+            >
+              Sign in
+            </button>
+          </SignInButton>
         </div>
       </header>
 
-      {/* Hero Section */}
-      <main className="mx-auto max-w-5xl px-4 pt-14 pb-20 sm:px-6 sm:pt-20">
-        <div className="flex flex-col items-center text-center">
-          {/* Main heading */}
-          <h1 className="max-w-3xl text-4xl font-semibold tracking-tight sm:text-5xl md:text-6xl text-balance">
+      <main className="mx-auto max-w-[960px] px-5 pt-[72px] pb-16 sm:px-6 sm:pt-[84px] sm:pb-24">
+        <section className="max-w-[680px]">
+          <h1 className="max-w-[14ch] text-[clamp(2.1rem,10.5vw,3.1rem)] leading-[1.05] font-normal tracking-[-0.04em] text-foreground sm:text-[clamp(2.4rem,5.8vw,4.75rem)]">
             Your life in a continuous flow of moments.
           </h1>
 
-          {/* CTAs */}
-          <div className="mt-8 flex flex-col sm:flex-row items-center gap-3 w-full sm:w-auto">
+          <div className="mt-8">
             <SignInButton mode="modal">
-              <Button size="lg" className="w-full sm:w-auto gap-2 px-6 font-medium shadow-sm">
-                <span>Start your journal free</span>
-                <ArrowRight className="size-4" />
-              </Button>
+              <button
+                type="button"
+                className="inline-flex h-[44px] items-center rounded-[6px] bg-stone px-5 text-[14px] font-medium text-stone-fg transition-all duration-[120ms] ease-zen hover:opacity-90 active:scale-[0.98] active:duration-[100ms] sm:h-[40px]"
+              >
+                Start writing
+              </button>
             </SignInButton>
-
-            <a href="#preview" className="w-full sm:w-auto">
-              <Button variant="outline" size="lg" className="w-full sm:w-auto gap-2">
-                <span>Explore the interface</span>
-                <ChevronRight className="size-4 text-muted-foreground" />
-              </Button>
-            </a>
           </div>
-        </div>
+        </section>
 
-        {/* App Preview Section */}
-        <section id="preview" className="mt-16 sm:mt-24 scroll-mt-20">
-          <div className="mx-auto max-w-4xl rounded-2xl border border-border bg-surface p-4 sm:p-6 shadow-[var(--card-shadow)]">
-            {/* Timeline Header Bar */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border pb-4">
-                <div className="flex items-baseline gap-1.5 text-sm font-semibold">
-                  <span className="text-muted-foreground">2026</span>
-                  <span className="text-muted-foreground opacity-30">/</span>
-                  <span className="text-muted-foreground">October</span>
-                  <span className="text-muted-foreground opacity-30">/</span>
-                  <span className="text-foreground">22</span>
+        <section className="mt-[84px] max-w-[620px]">
+          <div
+            role="tablist"
+            aria-label="Preview views"
+            className="flex items-center gap-6"
+          >
+            {TABS.map((tab) => {
+              const isActive = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`inline-flex min-h-[44px] items-center border-b text-[13px] font-medium transition-colors duration-[120ms] ease-zen sm:min-h-[36px] ${
+                    isActive
+                      ? "border-foreground text-foreground"
+                      : "border-transparent text-fg-subtle hover:text-fg-muted"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="mt-6">
+            {activeTab === "day" && (
+              <div className="ml-[54px] border-l border-rail-line pl-5 sm:ml-[62px] sm:pl-6">
+                <div className="relative pb-7">
+                  <span className="absolute top-0.5 -left-[74px] w-[42px] text-right font-mono text-[11px] text-fg-subtle sm:-left-[86px] sm:w-[46px]">
+                    08:45
+                  </span>
+                  <p className="text-[14px] leading-[1.55] text-foreground">
+                    Walked before coffee. Cold air cleared the head.
+                  </p>
                 </div>
 
-                {/* View switcher tabs */}
-                <div className="flex items-center gap-1 rounded-full bg-surface-inset p-1 text-xs border border-border">
+                <div className="relative pb-7">
+                  <span className="absolute top-0.5 -left-[74px] w-[42px] text-right font-mono text-[11px] text-fg-subtle sm:-left-[86px] sm:w-[46px]">
+                    14:15
+                  </span>
+                  <div className="inline-flex items-center gap-2 text-[13px] text-fg-subtle">
+                    <Lock className="size-3.5 shrink-0" aria-hidden="true" />
+                    <span>Locked note</span>
+                  </div>
+                </div>
+
+                <div className="relative">
+                  <span className="absolute top-0.5 -left-[74px] w-[42px] text-right font-mono text-[11px] text-fg-subtle sm:-left-[86px] sm:w-[46px]">
+                    19:30
+                  </span>
+                  <p className="text-[14px] leading-[1.55] text-foreground">
+                    Trimmed the timeline down to the lines that matter.
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {activeTab === "month" && (
+              <div className="border-t border-border-subtle">
+                {MONTH_ROWS.map((row) => (
                   <button
+                    key={row.date}
+                    type="button"
                     onClick={() => setActiveTab("day")}
-                    className={`rounded-full px-2.5 py-1 font-medium transition-all cursor-pointer ${
-                      activeTab === "day"
-                        ? "bg-card text-foreground shadow-xs"
-                        : "text-muted-foreground hover:text-foreground"
-                    }`}
+                    className="flex min-h-[44px] w-full items-center justify-between gap-4 border-b border-border-subtle py-2.5 text-left transition-colors duration-[120ms] ease-zen hover:bg-surface/60"
                   >
-                    Day Rail
+                    <div className="flex min-w-0 items-center gap-4">
+                      <span className="w-[48px] shrink-0 font-mono text-[11px] text-fg-subtle">
+                        {row.date}
+                      </span>
+                      <span className="truncate text-[14px] text-foreground">
+                        {row.title}
+                      </span>
+                    </div>
+                    <span className="shrink-0 font-mono text-[11px] text-fg-subtle">
+                      {row.count}
+                    </span>
                   </button>
+                ))}
+              </div>
+            )}
+
+            {activeTab === "year" && (
+              <div className="border-t border-border-subtle">
+                {YEAR_ROWS.map((row) => (
                   <button
+                    key={row.month}
+                    type="button"
                     onClick={() => setActiveTab("month")}
-                    className={`rounded-full px-2.5 py-1 font-medium transition-all cursor-pointer ${
-                      activeTab === "month"
-                        ? "bg-card text-foreground shadow-xs"
-                        : "text-muted-foreground hover:text-foreground"
-                    }`}
+                    className="flex min-h-[44px] w-full items-center justify-between border-b border-border-subtle py-2.5 text-left transition-colors duration-[120ms] ease-zen hover:bg-surface/60"
                   >
-                    Month
+                    <span className="text-[14px] text-foreground">
+                      {row.month}
+                    </span>
+                    <span className="font-mono text-[11px] text-fg-subtle">
+                      {row.count}
+                    </span>
                   </button>
-                  <button
-                    onClick={() => setActiveTab("year")}
-                    className={`rounded-full px-2.5 py-1 font-medium transition-all cursor-pointer ${
-                      activeTab === "year"
-                        ? "bg-card text-foreground shadow-xs"
-                        : "text-muted-foreground hover:text-foreground"
-                    }`}
-                  >
-                    Year
-                  </button>
-                  <button
-                    onClick={() => setActiveTab("important")}
-                    className={`flex items-center gap-1 rounded-full px-2.5 py-1 font-medium transition-all cursor-pointer ${
-                      activeTab === "important"
-                        ? "bg-card text-foreground shadow-xs"
-                        : "text-muted-foreground hover:text-foreground"
-                    }`}
-                  >
-                    <Star className="size-3 text-amber-mineral" fill={activeTab === "important" ? "currentColor" : "none"} />
-                    <span>Important</span>
-                  </button>
+                ))}
+              </div>
+            )}
+
+            {activeTab === "important" && (
+              <div className="flex flex-col items-start gap-5 pt-2">
+                <div className="flex items-center gap-2 text-foreground">
+                  <Lock className="size-4 text-fg-subtle" aria-hidden="true" />
+                  <h2 className="text-[15px] font-medium tracking-[-0.02em]">
+                    Important
+                  </h2>
                 </div>
+
+                <div className="flex items-center gap-2.5" aria-hidden="true">
+                  <span className="h-[2px] w-6 rounded-[2px] bg-fg" />
+                  <span className="h-[2px] w-6 rounded-[2px] bg-fg" />
+                  <span className="h-[2px] w-6 rounded-[2px] bg-fg" />
+                  <span className="h-[2px] w-6 rounded-[2px] bg-border" />
+                </div>
+
+                <SignInButton mode="modal">
+                  <button
+                    type="button"
+                    className="inline-flex min-h-[44px] items-center rounded-[6px] text-[14px] font-medium text-signal underline-offset-4 transition-colors duration-[120ms] ease-zen hover:underline sm:min-h-[36px]"
+                  >
+                    Open vault
+                  </button>
+                </SignInButton>
               </div>
-
-              {/* View Content Showcase */}
-              <div className="mt-6">
-                {activeTab === "day" && (
-                  <div className="space-y-4">
-                    <div className="flex items-center justify-between text-xs text-muted-foreground font-mono">
-                      <span>Thursday, October 22, 2026</span>
-                      <span>3 notes recorded</span>
-                    </div>
-
-                    {/* Timeline rail notes */}
-                    <div className="relative pl-6 sm:pl-8 before:absolute before:left-2 sm:before:left-3 before:top-2 before:bottom-2 before:w-px before:bg-border">
-                      {/* Note 1 */}
-                      <div className="relative mb-6">
-                        <div className="absolute -left-6 sm:-left-8 top-1.5 size-2 rounded-full border border-background bg-foreground" />
-                        <Card className="border-border bg-card transition-colors">
-                          <CardContent className="p-3.5 sm:p-4">
-                            <div className="flex items-center justify-between text-xs text-muted-foreground mb-1.5">
-                              <span className="font-mono font-medium">08:45 AM</span>
-                            </div>
-                            <p className="text-sm leading-relaxed text-foreground">
-                              Started the day reviewing architecture principles. Keeping things fast, linear, and unencumbered by unnecessary state. Everything feels light.
-                            </p>
-                          </CardContent>
-                        </Card>
-                      </div>
-
-                      {/* Note 2 - Important / Locked */}
-                      <div className="relative mb-6">
-                        <div className="absolute -left-6 sm:-left-8 top-1.5 size-2 rounded-full border border-background bg-muted-foreground" />
-                        <Card className="border-border bg-surface-inset border-dashed">
-                          <CardContent className="p-3.5 sm:p-4">
-                            <div className="flex items-center justify-between text-xs text-muted-foreground mb-1.5">
-                              <span className="font-mono font-medium">02:15 PM</span>
-                              <div className="flex items-center gap-1 text-amber-mineral font-medium text-[11px]">
-                                <Lock className="size-3" />
-                                <span>PIN Protected</span>
-                              </div>
-                            </div>
-                            <div className="flex items-center gap-3 py-2 text-muted-foreground">
-                              <div className="flex size-8 items-center justify-center rounded-xl bg-card border border-border">
-                                <Lock className="size-4 text-muted-foreground" />
-                              </div>
-                              <div>
-                                <p className="text-xs font-medium text-foreground">Sensitive thought locked behind PIN</p>
-                                <p className="text-[11px] text-muted-foreground">Unlock with PIN to view contents</p>
-                              </div>
-                            </div>
-                          </CardContent>
-                        </Card>
-                      </div>
-
-                      {/* Note 3 */}
-                      <div className="relative">
-                        <div className="absolute -left-6 sm:-left-8 top-1.5 size-2 rounded-full border border-background bg-foreground" />
-                        <Card className="border-border bg-card transition-colors">
-                          <CardContent className="p-3.5 sm:p-4">
-                            <div className="flex items-center justify-between text-xs text-muted-foreground mb-1.5">
-                              <span className="font-mono font-medium">07:30 PM</span>
-                              <span className="text-[11px] text-muted-foreground">1 photo attached</span>
-                            </div>
-                            <p className="text-sm leading-relaxed text-foreground mb-3">
-                              Dusk walk by the waterfront. Crisp autumn air and gold reflections on the water.
-                            </p>
-                            <div className="flex items-center gap-2 rounded-xl border border-border bg-surface-inset p-2 max-w-xs text-xs text-muted-foreground">
-                              <ImagePlus className="size-4 text-muted-foreground" />
-                              <span className="truncate">autumn-waterfront-evening.jpg</span>
-                            </div>
-                          </CardContent>
-                        </Card>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {activeTab === "month" && (
-                  <div className="space-y-4 text-center py-6">
-                    <p className="text-xs font-mono text-muted-foreground">October 2026 Overview</p>
-                    <div className="grid grid-cols-7 gap-2 max-w-md mx-auto text-xs font-mono">
-                      {["SU", "MO", "TU", "WE", "TH", "FR", "SA"].map((d) => (
-                        <div key={d} className="font-semibold text-muted-foreground py-1">{d}</div>
-                      ))}
-                      {Array.from({ length: 31 }).map((_, i) => {
-                        const day = i + 1
-                        const isToday = day === 22
-                        const hasNotes = [3, 8, 14, 18, 20, 22].includes(day)
-                        return (
-                          <div
-                            key={i}
-                            className={`flex flex-col items-center justify-center rounded-lg p-2 border transition-all ${
-                              isToday
-                                ? "border-foreground bg-foreground/10 text-foreground font-bold"
-                                : hasNotes
-                                ? "border-border bg-card text-foreground"
-                                : "border-transparent text-muted-foreground opacity-40"
-                            }`}
-                          >
-                            <span>{day}</span>
-                            {hasNotes && (
-                              <span className={`size-1 rounded-full mt-1 ${isToday ? "bg-foreground" : "bg-muted-foreground"}`} />
-                            )}
-                          </div>
-                        )
-                      })}
-                    </div>
-                    <p className="text-xs text-muted-foreground mt-4">
-                      Drill into any date to inspect its 24-hour day rail
-                    </p>
-                  </div>
-                )}
-
-                {activeTab === "year" && (
-                  <div className="space-y-4 py-6 text-center">
-                    <p className="text-xs font-mono text-muted-foreground">2026 Year Grid</p>
-                    <div className="grid grid-cols-3 sm:grid-cols-4 gap-3 max-w-lg mx-auto">
-                      {["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"].map((m, idx) => (
-                        <div
-                          key={m}
-                          className={`rounded-lg border p-3 text-xs text-left transition-colors ${
-                            idx === 9
-                              ? "border-foreground/40 bg-muted/40 text-foreground font-semibold"
-                              : "border-border/60 bg-card/40 text-muted-foreground"
-                          }`}
-                        >
-                          <div className="font-medium text-foreground">{m}</div>
-                          <div className="text-[10px] text-muted-foreground mt-1">
-                            {idx <= 9 ? `${12 + idx * 3} notes` : ""}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                      Survey entire years at a glance and jump into any month
-                    </p>
-                  </div>
-                )}
-
-                {activeTab === "important" && (
-                  <div className="space-y-4 py-6 text-center">
-                    <div className="mx-auto flex size-10 items-center justify-center rounded-lg border border-border bg-muted/40 text-foreground mb-2">
-                      <Lock className="size-4 text-muted-foreground" />
-                    </div>
-                    <h3 className="text-sm font-semibold">Important Notes Vault</h3>
-                    <p className="text-xs text-muted-foreground max-w-sm mx-auto">
-                      All notes marked as important are locked behind your private PIN. Enter your PIN once per session to reveal confidential thoughts.
-                    </p>
-                    <div className="flex justify-center gap-1.5 pt-2">
-                      <div className="size-2 rounded-full bg-border" />
-                      <div className="size-2 rounded-full bg-border" />
-                      <div className="size-2 rounded-full bg-border" />
-                      <div className="size-2 rounded-full bg-border" />
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
+            )}
+          </div>
         </section>
       </main>
 
-      {/* Footer */}
-      <footer className="border-t border-border py-8 text-xs text-muted-foreground">
-        <div className="mx-auto flex max-w-5xl items-center justify-center px-4 sm:px-6">
+      <footer className="border-t border-border-subtle">
+        <div className="mx-auto flex max-w-[960px] items-center justify-between px-5 pt-7 pb-12 sm:px-6 sm:pt-9 sm:pb-16">
           <div className="flex items-center gap-2">
-            <Image
-              src="/logo.png"
+            <img
+              src="/splash-icon-dark.png"
               alt="MiniMemo"
-              width={18}
-              height={18}
-              className="size-4 rounded-xs object-contain"
+              width={16}
+              height={16}
+              className="size-4 rounded-[4px] object-contain"
             />
-            <span className="font-medium text-foreground">MiniMemo</span>
+            <span className="text-[13px] font-medium text-foreground">
+              MiniMemo
+            </span>
           </div>
+
+          <span className="font-mono text-[11px] text-fg-subtle">2026</span>
         </div>
       </footer>
     </div>
-  )
+  );
 }
