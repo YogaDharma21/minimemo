@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -117,7 +117,19 @@ export function NoteSheet({
     editTask && !editTask.done && editTask.date <= todayDateStr && onRolloverTask
   );
 
+  const hydratedNoteKeyRef = useRef<string | null>(null);
+
   useEffect(() => {
+    if (visible && !editTask && editNote) {
+      const nextKey = `${editNote._id}:${editNote.isLocked ? 'locked' : 'open'}`;
+      if (hydratedNoteKeyRef.current === nextKey) {
+        return;
+      }
+      hydratedNoteKeyRef.current = nextKey;
+    } else {
+      hydratedNoteKeyRef.current = null;
+    }
+
     setError('');
     setDeleteConfirmOpen(false);
     setDeleting(false);
@@ -471,7 +483,7 @@ export function NoteSheet({
                   }
                 >
                   {editNote.important ? (
-                    <FontAwesome name="star" size={16} color={colors.warn} />
+                    <FontAwesome name="star" size={16} color={colors.signal} />
                   ) : (
                     <Feather name="star" size={16} color={colors.fgMuted} />
                   )}
