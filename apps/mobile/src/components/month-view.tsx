@@ -49,7 +49,7 @@ export function MonthView({
   const y = cursor.getFullYear();
   const m = cursor.getMonth();
   const daysInMonth = new Date(y, m + 1, 0).getDate();
-  const now = new Date();
+  const todayStr = toDateString(new Date());
   const showNotes = tabMode !== 'tasks';
   const showTasks = tabMode !== 'notes';
 
@@ -69,7 +69,7 @@ export function MonthView({
             .sort((a, b) => a.createdAt - b.createdAt)
         : [];
       const totalCount = dayNotes.length + dayTasks.length;
-      const isToday = sameDay(dt, now);
+      const isToday = dayStr === todayStr;
 
       let preview = '';
       if (dayNotes.length > 0) {
@@ -95,7 +95,7 @@ export function MonthView({
         preview,
       };
     });
-  }, [daysInMonth, y, m, showNotes, showTasks, notes, tasks, unlocked]);
+  }, [daysInMonth, y, m, showNotes, showTasks, notes, tasks, unlocked, todayStr]);
 
   const visibleRows = activeOnly
     ? rows.filter((r) => r.totalCount > 0 || r.isToday)

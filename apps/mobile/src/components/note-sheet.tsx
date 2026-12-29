@@ -369,6 +369,8 @@ export function NoteSheet({
       if (ok !== false) {
         setDeleteConfirmOpen(false);
         onClose();
+      } else {
+        setDeleting(false);
       }
     } catch (err: any) {
       setError(
@@ -1180,8 +1182,10 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.two,
   },
   calQuickBtn: {
-    minHeight: 36,
+    minWidth: 44,
+    minHeight: 44,
     justifyContent: 'center',
+    alignItems: 'center',
   },
   calQuickText: {
     fontSize: 12.5,
@@ -1194,8 +1198,8 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.two,
   },
   calNavBtn: {
-    width: 36,
-    height: 36,
+    width: 44,
+    height: 44,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -1219,7 +1223,7 @@ const styles = StyleSheet.create({
   },
   calCell: {
     width: '14.2857%',
-    height: 36,
+    height: 44,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -1250,8 +1254,8 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   timeChip: {
-    minWidth: 40,
-    minHeight: 36,
+    minWidth: 44,
+    minHeight: 44,
     borderRadius: Radii.control,
     justifyContent: 'center',
     alignItems: 'center',

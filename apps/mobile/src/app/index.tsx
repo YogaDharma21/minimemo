@@ -596,7 +596,11 @@ export default function HomeScreen() {
   useEffect(() => {
     if (!sheetOpen || !editNote) return;
     const current = allNotes.find((n) => n._id === editNote._id);
-    if (current && !current.isLocked && editNote.isLocked) {
+    if (
+      current &&
+      !current.isLocked &&
+      (editNote.isLocked || current.important !== editNote.important)
+    ) {
       setEditNote(current);
     }
   }, [allNotes, editNote, sheetOpen]);
@@ -905,7 +909,7 @@ export default function HomeScreen() {
             accessibilityLabel="Important"
           >
             {view === 'important' ? (
-              <FontAwesome name="star" size={16} color={colors.warn} />
+              <FontAwesome name="star" size={16} color={colors.signal} />
             ) : (
               <Feather name="star" size={16} color={colors.fgMuted} />
             )}
@@ -1401,8 +1405,8 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
   lockHeadingBtn: {
-    minWidth: 36,
-    minHeight: 36,
+    minWidth: 44,
+    minHeight: 44,
     justifyContent: 'center',
     alignItems: 'center',
     alignSelf: 'center',

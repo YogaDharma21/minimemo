@@ -290,7 +290,7 @@ export function SearchDialog({
                                   <FontAwesome
                                     name="star"
                                     size={12}
-                                    color={colors.warn}
+                                    color={colors.signal}
                                   />
                                 )}
                               </View>

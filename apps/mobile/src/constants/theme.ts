@@ -39,7 +39,6 @@ const darkTokens = {
   cardBorder: ZenPalette.border,
   backgroundElement: ZenPalette.surface,
   backgroundSelected: ZenPalette.active,
-  surfaceInset: ZenPalette.bgWell,
   textSecondary: ZenPalette.fgMuted,
   textSubtle: ZenPalette.fgSubtle,
   primary: ZenPalette.stone,

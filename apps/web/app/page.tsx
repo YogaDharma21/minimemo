@@ -1,6 +1,7 @@
 "use client"
 
 import { LandingPage } from "@/components/landing-page"
+import { MissingVariablesView, hasClientConfig } from "@/components/providers"
 import {
   ZenDatePanel,
   ZenTimePanel,
@@ -33,6 +34,7 @@ import {
   X,
 } from "lucide-react"
 import { Markdown, toggleTaskInMarkdown } from "@workspace/ui/components/markdown"
+import { isSafeUrl } from "@workspace/ui/lib/markdown"
 import {
   Dialog,
   DialogContent,
@@ -231,6 +233,13 @@ const highlightMatch = (text: string, query: string): ReactNode => {
 }
 
 export default function Page() {
+  if (!hasClientConfig) {
+    return <MissingVariablesView />
+  }
+  return <MemoWorkspace />
+}
+
+function MemoWorkspace() {
   const { isLoaded, isSignedIn, userId } = useAuth()
   const { user } = useUser()
   const { signOut } = useClerk()
@@ -811,7 +820,7 @@ export default function Page() {
       const res = await exportArchive(
         pinHashToUse ? { pinHash: pinHashToUse } : {}
       )
-      if (res?.downloadUrl) {
+      if (res?.downloadUrl && isSafeUrl(res.downloadUrl)) {
         const a = document.createElement("a")
         a.href = res.downloadUrl
         a.download = res.filename || "minimemo-export.zip"
@@ -819,6 +828,8 @@ export default function Page() {
         a.click()
         document.body.removeChild(a)
         showToast("Exported archive")
+      } else if (res?.downloadUrl) {
+        showToast("Export failed")
       }
     } catch {
       showToast("Export failed")
@@ -977,18 +988,26 @@ export default function Page() {
     )
   }
 
+  const hydratedEditIdRef = useRef<string | null>(null)
   useEffect(() => {
-    if (!sheetOpen || !editId) return
+    if (!sheetOpen || !editId) {
+      hydratedEditIdRef.current = null
+      return
+    }
+    if (hydratedEditIdRef.current === editId) return
     const current = all.find((n) => n._id === editId)
-    if (current && !current.isLocked && !draftBody && !draftPhotos.length) {
-      setDraftBody(current.body)
-      setDraftPhotos(
-        current.photoIds.map((id) => ({
-          kind: "stored" as const,
-          storageId: id,
-          url: photoUrlMap[id] ?? "",
-        }))
-      )
+    if (current && !current.isLocked) {
+      hydratedEditIdRef.current = editId
+      if (!draftBody && !draftPhotos.length) {
+        setDraftBody(current.body)
+        setDraftPhotos(
+          current.photoIds.map((id) => ({
+            kind: "stored" as const,
+            storageId: id,
+            url: photoUrlMap[id] ?? "",
+          }))
+        )
+      }
     }
   }, [all, editId, sheetOpen, draftBody, draftPhotos.length, photoUrlMap])
 
@@ -1064,6 +1083,8 @@ export default function Page() {
       }
       setSheetOpen(false)
       showToast("Saved")
+    } catch (err: any) {
+      setComposerError(err?.message || "Failed to save note.")
     } finally {
       setSaving(false)
     }
@@ -1108,19 +1129,21 @@ export default function Page() {
   }
 
   const confirmDeleteEntry = async () => {
-    if (editId) {
-      const id = editId
-      setSheetOpen(false)
-      await removeNote({
-        id: id as any,
-        pinHash: activePinHashRef.current ?? undefined,
-      })
-      showToast("Deleted")
-    } else if (editTaskId) {
-      const id = editTaskId
-      setSheetOpen(false)
-      await removeTask({ id: id as any })
-      showToast("Deleted")
+    try {
+      if (editId) {
+        await removeNote({
+          id: editId as any,
+          pinHash: activePinHashRef.current ?? undefined,
+        })
+        setSheetOpen(false)
+        showToast("Deleted")
+      } else if (editTaskId) {
+        await removeTask({ id: editTaskId as any })
+        setSheetOpen(false)
+        showToast("Deleted")
+      }
+    } catch {
+      showToast("Delete failed")
     }
   }
 
@@ -1379,7 +1402,13 @@ export default function Page() {
                     role="menuitem"
                     onClick={() => {
                       setMenuOpen(false)
-                      void askPin("manage")
+                      void (async () => {
+                        if (settings?.hasPin && !unlocked) {
+                          const ok = await askPin("check")
+                          if (!ok) return
+                        }
+                        void askPin("manage")
+                      })()
                     }}
                     className="flex min-h-[44px] w-full items-center justify-between rounded-[6px] px-2.5 text-[13px] text-fg transition-colors duration-[120ms] ease-zen hover:bg-surface sm:min-h-[32px]"
                   >
@@ -1736,7 +1765,7 @@ export default function Page() {
                     <ImagePlus className="size-4" />
                     <span>
                       {draftPhotos.length
-                        ? `${draftPhotos.length} photo`
+                        ? `${draftPhotos.length} ${draftPhotos.length === 1 ? "photo" : "photos"}`
                         : "Add photo"}
                     </span>
                   </button>
@@ -1786,12 +1815,16 @@ export default function Page() {
                       const baseDate =
                         currentDate < todayStr ? todayStr : currentDate
                       const nextDate = nextCalendarDay(baseDate)
-                      setSheetOpen(false)
-                      await rolloverTaskTomorrow({
-                        id: id as any,
-                        todayDate: todayStr,
-                      })
-                      showToast(`Moved to ${formatShortDate(nextDate)}`)
+                      try {
+                        await rolloverTaskTomorrow({
+                          id: id as any,
+                          todayDate: todayStr,
+                        })
+                        setSheetOpen(false)
+                        showToast(`Moved to ${formatShortDate(nextDate)}`)
+                      } catch {
+                        showToast("Move failed")
+                      }
                     }}
                     className="inline-flex min-h-[44px] items-center rounded-[6px] px-2.5 text-[12px] text-fg-muted transition-colors duration-[120ms] ease-zen hover:bg-surface hover:text-fg sm:min-h-[32px]"
                   >
@@ -1848,7 +1881,9 @@ export default function Page() {
               : pinMode === "check"
                 ? "Enter your PIN."
                 : pinMode === "reset"
-                  ? "Enter a new PIN or remove it."
+                  ? activePinHash
+                    ? "Enter a new PIN or remove it."
+                    : "Enter a new PIN."
                   : settings?.hasPin
                     ? "Change or remove your PIN."
                     : "Set a PIN of four characters or more."}
@@ -1908,7 +1943,7 @@ export default function Page() {
               {pinMode === "reset" ? "Back" : "Cancel"}
             </button>
 
-            {(pinMode === "reset" ||
+            {((pinMode === "reset" && Boolean(activePinHash)) ||
               (pinMode === "manage" && settings?.hasPin)) && (
               <button
                 type="button"
@@ -1990,7 +2025,7 @@ export default function Page() {
                         <span
                           className={`mt-0.5 flex size-[16px] shrink-0 items-center justify-center rounded-[4px] ${
                             task.done
-                              ? "bg-ok text-[#0f1016]"
+                              ? "bg-ok text-signal-fg"
                               : "shadow-[inset_0_0_0_1px_rgba(255,255,255,0.24)]"
                           }`}
                         >
@@ -2301,7 +2336,7 @@ function TaskRow({
           }}
           className={`relative mt-0.5 flex size-[20px] shrink-0 items-center justify-center rounded-[4px] transition-all duration-[120ms] ease-zen before:absolute before:-inset-[12px] before:content-[''] active:scale-[0.98] sm:size-[16px] sm:before:hidden ${
             task.done
-              ? "bg-ok text-[#0f1016]"
+              ? "bg-ok text-signal-fg"
               : "bg-transparent shadow-[inset_0_0_0_1px_rgba(255,255,255,0.24)] hover:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.4)]"
           }`}
         >
@@ -2733,7 +2768,7 @@ function DayView({
           onClick={onToggleAllHours}
           className="inline-flex min-h-[44px] items-center font-mono text-[11px] text-fg-subtle transition-colors duration-[120ms] ease-zen hover:text-fg sm:min-h-[32px]"
         >
-          {showAllHours ? "Collapse empty hours" : "Show full 24h"}
+          {showAllHours ? "Collapse empty hours" : "Show all 24h"}
         </button>
       </div>
     </div>
@@ -2786,13 +2821,13 @@ function MonthView({
   const y = cursor.getFullYear()
   const m = cursor.getMonth()
   const totalDays = new Date(y, m + 1, 0).getDate()
-  const today = new Date()
   const todayRef = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     todayRef.current?.scrollIntoView({ block: "center" })
   }, [cursor])
 
   const rows = useMemo(() => {
+    const today = new Date()
     return Array.from({ length: totalDays }, (_, idx) => {
       const day = idx + 1
       const dt = new Date(y, m, day)
@@ -2851,7 +2886,7 @@ function MonthView({
                 className={`grid w-full scroll-mt-24 grid-cols-[68px_minmax(0,1fr)_auto] items-baseline gap-3 rounded-[6px] px-2 text-left transition-colors duration-[120ms] ease-zen hover:bg-card sm:grid-cols-[76px_minmax(0,1fr)_auto] ${
                   active
                     ? "min-h-[44px] py-2.5 sm:min-h-[40px]"
-                    : "min-h-[28px] py-1"
+                    : "min-h-[44px] py-2.5 sm:min-h-[28px] sm:py-1"
                 }`}
               >
                 <span
@@ -3191,6 +3226,9 @@ function Viewer({
 
   return (
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Photo viewer"
       className="fixed inset-0 z-50 flex touch-none flex-col bg-bg-well p-4 sm:p-10"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose()

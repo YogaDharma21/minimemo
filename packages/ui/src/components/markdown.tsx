@@ -90,7 +90,7 @@ export function Markdown({ content, className, onToggleTask }: MarkdownProps) {
                 className={cn(
                   "mt-0.5 flex size-4 flex-none items-center justify-center rounded-[4px] border-0 transition-all duration-[120ms] ease-[cubic-bezier(0.2,0,0,1)] active:scale-[0.98] active:duration-[100ms]",
                   block.checked
-                    ? "bg-ok text-[#0f1016]"
+                    ? "bg-ok text-signal-fg"
                     : "bg-transparent shadow-[inset_0_0_0_1.5px_rgba(255,255,255,0.24)] hover:shadow-[inset_0_0_0_1.5px_rgba(255,255,255,0.4)]",
                   onToggleTask ? "cursor-pointer" : "cursor-default opacity-80"
                 )}

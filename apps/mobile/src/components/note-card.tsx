@@ -290,7 +290,7 @@ export function NoteCard({
           {isLocked ? (
             <Feather name="lock" size={14} color={colors.fgSubtle} />
           ) : note.important ? (
-            <FontAwesome name="star" size={14} color={colors.warn} />
+            <FontAwesome name="star" size={14} color={colors.signal} />
           ) : (
             <Feather name="star" size={14} color={colors.fgGhost} />
           )}
@@ -392,10 +392,11 @@ const styles = StyleSheet.create({
   },
   checkTouch: {
     width: 44,
-    height: 32,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: -4,
+    marginTop: -10,
+    marginBottom: -10,
   },
   checkBox: {
     width: 18,
