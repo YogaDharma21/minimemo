@@ -12,17 +12,33 @@ export function Providers({ children }: { children: ReactNode }) {
     () => (url ? new ConvexReactClient(url) : null),
     [url],
   );
+  const missingVars = [
+    !url || !client ? "NEXT_PUBLIC_CONVEX_URL" : null,
+    !clerkKey ? "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY" : null,
+  ].filter((name): name is string => Boolean(name));
+
   if (!url || !clerkKey || !client) {
     return (
-      <div className="mx-auto w-full max-w-[1000px] p-6 text-sm">
-        <h1 className="font-medium">Configuration needed</h1>
-        <p className="text-muted-foreground mt-1">
-          Set NEXT_PUBLIC_CONVEX_URL, NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY, and
-          CLERK_SECRET_KEY, then run convex dev to generate the client.
-        </p>
-      </div>
+      <main className="min-h-screen bg-background text-foreground">
+        <div className="mx-auto w-full max-w-[620px] px-5 pt-20 pb-16 sm:px-6">
+          <h1 className="text-[18px] font-medium tracking-[-0.02em] text-foreground">
+            Missing variables
+          </h1>
+          <ul className="mt-6 border-t border-border-subtle">
+            {missingVars.map((name) => (
+              <li
+                key={name}
+                className="border-b border-border-subtle py-3 font-mono text-[13px] text-fg-muted"
+              >
+                {name}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </main>
     );
   }
+
   return (
     <ClerkProvider publishableKey={clerkKey}>
       <ConvexProviderWithClerk client={client} useAuth={useAuth}>
