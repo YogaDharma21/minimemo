@@ -1,375 +1,151 @@
-# Design System
+# MiniMemo Zen v2 Design System
 
-A specification for utilitarian, dark-first interfaces across web, desktop, and mobile applications.
+Dark-only design spec for MiniMemo across web and mobile, anchored to the calm slate-indigo palette, small-soft radii, and strict copy silence.
 
----
+## 1. Mode and Design Dials
 
-## 1. Design Philosophy
+MiniMemo runs in dark mode only with no theme toggle. Base canvas is `#14141b` across all app surfaces. Slate-Mist light mode tokens exist solely for print output, PDF exports, or explicit light requests.
 
-- **Balanced minimalism**: High information density without decorative fluff. State only what is necessary to inform the user and enable action. Avoid extreme minimalism that trims away vital dates, figures, or navigation controls.
-- **Dark-first foundation**: Warm charcoal tones (`#08090b` canvas, `#121316` card surface). Never harsh pitch black (`#000000`).
-- **Solid matte surfaces**: Solid card colors with 1px hairline borders (`rgba(255, 255, 255, 0.07)`) and soft directional drop shadows (`0 28px 56px -40px rgba(0, 0, 0, 0.9)`). No gradient card overlays, glassmorphism blur, or glossy highlights.
-- **Muted mineral accents**: Accent colors are desaturated earthy minerals (sage emerald, terracotta crimson, warm amber, steel blue) paired with 10% to 14% opacity background tints. Never neon or high-saturation primaries.
-- **Tabular figures**: Every numeric value, financial figure, and timer uses tabular alignment (`tabular-nums`) with tight tracking for vertical scanning.
+| Surface | Density | Variance | Motion | Quietness | Chrome |
+| --- | --- | --- | --- | --- | --- |
+| Showcase and Landing | 1 / 10 | 8 / 10 | 3 / 10 | 10 / 10 | Minimal wordmark and direct sign-in action |
+| App Workspace | 3 / 10 | 6 / 10 | 2 / 10 | 10 / 10 | Single 48px header over 620px borderless column |
 
----
+## 2. Zen v2 Layout and Cuts
 
-## 2. Typography & Font Configuration
+The app strips away nested cards, heavy pills, and loud badges so notes and tasks stay calm and readable.
 
-### Font Stack
+- Single `48px` header with brand mark, primary view switch, and user menu trigger.
+- Borderless `620px` centered canvas column on `#14141b`.
+- Collapsed 24h rows by default, expanding only when requested or active.
+- Single `1px` vertical rail line using `--rail-line` at `rgba(255, 255, 255, 0.06)`.
+- Calm `Earlier` section replacing amber overdue tags.
+- Unified composer with inline `Make task` toggle instead of separate mode chrome.
+- Tucked controls inside the user menu: `Filter`, `24h`, `PIN Settings`, and `Export`.
+- Zero `|` pipe characters, decorative status dots, emojis, em dashes, en dashes, or prose parentheses anywhere in UI copy or labels.
+- Copy silence rule: if the heading, icon, or control states the intent, drop the supporting line.
 
-- **Primary UI Sans**: `Geist` or `Inter` (`--font-sans`, `--font-geist-sans`).
-- **Monospace / Numerals / Timers**: `Geist Mono` or `JetBrains Mono` (`--font-mono`, `--font-geist-mono`).
+## 3. Color System and 60 / 30 / 10 Split
 
-### Next.js Font Setup Blueprint
+Use one absolute dark canvas `#14141b`. Never use pitch black `#000000` for pages or bright `#ffffff` for light exports. Keep Steel Blue `#506384` and `#93add4` at or under 10 percent of visible area.
 
-```tsx
-import { Geist, Geist_Mono, Inter } from "next/font/google";
+| Share | Role | Dark Default | Light Slate-Mist |
+| --- | --- | --- | --- |
+| 60% | Base canvas | `#14141b` | `#e9ebf0` |
+| 30% | Surfaces and calm ink | `#1c1c26`, `#242430`, `#2c2c3a`, `#e8e8e2` | `#f2f3f6`, `#dfe2e9`, `#d5d9e2`, `#1c1f2b` |
+| 10% | Focal accent | `#506384`, `#93add4` | `#445878`, `#3b4f70` |
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-sans" });
-const geistSans = Geist({ subsets: ["latin"], variable: "--font-geist-sans" });
-const geistMono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono" });
+### Verified Tokens
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
-  return (
-    <html lang="en" className={inter.variable} suppressHydrationWarning>
-      <body className={`${geistSans.variable} ${geistMono.variable} antialiased bg-background text-foreground`}>
-        {children}
-      </body>
-    </html>
-  );
-}
-```
+| Token | Dark Default | Light Slate-Mist | Role |
+| --- | --- | --- | --- |
+| `--bg` | `#14141b` | `#e9ebf0` | Absolute page canvas |
+| `--bg-well` | `#101016` | `#dfe2e9` | Recessed code blocks and media wells |
+| `--card` | `#1c1c26` | `#f2f3f6` | Secondary module and overlay surface |
+| `--surface` | `#242430` | `#dfe2e9` | Hover fills and secondary controls |
+| `--active` | `#2c2c3a` | `#d5d9e2` | Pressed rows and active selection |
+| `--border` | `rgba(255, 255, 255, 0.08)` | `rgba(28, 31, 43, 0.12)` | Outer structural hairline |
+| `--border-subtle` | `rgba(255, 255, 255, 0.05)` | `rgba(28, 31, 43, 0.07)` | Horizontal row divider |
+| `--rail-line` | `rgba(255, 255, 255, 0.06)` | `rgba(28, 31, 43, 0.09)` | Vertical 1px timeline rail |
+| `--fg` | `#e8e8e2` | `#1c1f2b` | Primary text ink |
+| `--fg-muted` | `#a2a5b2` | `#4b5266` | Secondary text ink |
+| `--fg-subtle` | `#9095a6` | `#575f73` | Metadata and completed copy |
+| `--fg-ghost` | `rgba(144, 149, 166, 0.44)` | `rgba(87, 95, 115, 0.44)` | Quiet hints and collapsed marks |
+| `--pigment` | `#506384` | `#445878` | Solid 10 percent focal slab |
+| `--pigment-fg` | `#f2f4f8` | `#f2f3f6` | Text on pigment slab |
+| `--signal` | `#93add4` | `#3b4f70` | Links, rings, and compact highlights |
+| `--signal-fg` | `#0f1016` | `#f2f3f6` | Text on signal fill |
+| `--signal-soft` | `rgba(147, 173, 212, 0.14)` | `rgba(68, 88, 120, 0.12)` | Quiet selection tint |
+| `--signal-line` | `rgba(147, 173, 212, 0.36)` | `rgba(68, 88, 120, 0.32)` | Subtle active edge |
+| `--stone` | `#e8e8e2` | `#1c1f2b` | Primary solid action fill |
+| `--stone-fg` | `#14141b` | `#f2f3f6` | Ink on primary action fill |
+| `--ring` | `#93add4` | `#3b4f70` | 2px keyboard focus outline |
+| `--ok` | `#86bf96` | `#2f6b45` | Completed checkbox fill and positive delta |
+| `--warn` | `#ddb978` | `#855e18` | Warnings only, never routine row tags |
+| `--err` | `#e28d82` | `#a84136` | Destructive actions and hard failures |
 
-### Typography Scale
+## 4. Typography
 
-| Role | Size | Weight | Tracking | Usage |
-| :--- | :--- | :--- | :--- | :--- |
-| **Hero Display** | 56px - 128px (`text-5xl` to `text-8xl`) | 700 (Bold) | `tracking-tighter`, `tabular-nums` | Stopwatches, countdown timers, giant figures |
-| **Display Number** | 28px - 32px | 600 (Semibold) | `-0.04em` (`tracking-[-0.04em]`) | Main balance, net worth, hero figures |
-| **Section Title** | 18px - 20px | 600 (Semibold) | `-0.025em` (`tracking-[-0.025em]`)| Page headers, view titles |
-| **Card / Panel Title**| 15px | 500 (Medium) | `-0.015em` (`tracking-[-0.015em]`)| Card header, table section titles |
-| **Metric Value** | 20px - 22px | 500 (Medium) | `-0.03em`, `tabular-nums` | MetricCard numbers, recurring totals |
-| **Body / Row Text** | 13px - 14px | 400 or 500 | Normal | Transaction descriptions, settings, lists |
-| **Meta / Subtitle** | 11px - 12px | 400 (Regular) | Normal | Card subtitles, secondary metadata, dates |
-| **Uppercase Label** | 10px | 500 or 600 | `+0.16em` (`tracking-[0.16em]`) | Section category hints, micro KPI headers |
-| **Micro Caption** | 9px - 10px | 500 (Medium) | Normal | Heatmap weekday/month markers, legends |
+- UI and prose: `IBM Plex Sans` weights 400, 500, and 600, fallback `system-ui, -apple-system, sans-serif`.
+- Mono, timestamps, ratios, and code: `IBM Plex Mono` weights 400 and 500, fallback `ui-monospace, Menlo, monospace`, with `font-variant-numeric: tabular-nums slashed-zero`.
+- Base root size is `16px`. Minimum outer UI copy floor is `11px`.
+- Body notes sit at `14px` with `1.55` line height. Meta labels sit at `11px` to `12px` in `IBM Plex Sans`. Section headings sit at `15px` to `18px` with `-0.02em` tracking.
 
----
+## 5. Radii, Borders, Shadows, and Scrollbars
 
-## 3. Color Tokens & CSS Variables
+Keep corners small and softly rounded across all screens. Never mix sharp boxes, puffy `24px` cards, and oversized pills.
 
-### CSS Custom Properties
+| Element | Radius |
+| --- | --- |
+| Micro indicators and bar cells | `2px` |
+| Buttons, inputs, tags, and code wells | `6px` |
+| Cards, panels, and focal slabs | `8px` |
+| Dialogs, sheets, popovers, and menus | `10px` |
+| Circular avatars and icon dots | `9999px` |
+
+- One-border-layer cap: never nest bordered elements inside bordered cards or overlays. Use `--bg-well` tonal fill, spacing, or `--border-subtle` horizontal rules inside containers.
+- Static panels use zero box shadow.
+- Floating overlays use `0 18px 36px -18px rgba(0, 0, 0, 0.72)`.
+- Overlay scrim uses `rgba(16, 16, 22, 0.82)` with zero backdrop blur.
+- Focus ring uses `2px solid var(--ring)` with `2px` offset on `:focus-visible`.
+- Scrollbars use `6px` width and height with `rgba(232, 232, 226, 0.16)` thumb over a transparent track.
+
+## 6. Motion
+
+- Default transition: `120ms cubic-bezier(0.2, 0, 0, 1)`.
+- Button press: `100ms` scale `0.98`.
+- Toast feedback: `140ms`.
+- Photo hover: `180ms`.
+- Respect `prefers-reduced-motion: reduce` by removing animations and shortening transitions.
+
+## 7. Component Rules
+
+- Buttons: `6px` radius, solid `--stone` primary with `--stone-fg` ink, ghost and outline buttons using `--surface` hover.
+- Badges: `6px` radius, `11px` medium text, reserved for real actionable states.
+- Cards: `#1c1c26` fill, single `1px` `--border`, `8px` radius, zero shadow.
+- Dialogs and sheets: `#1c1c26` fill, single `1px` `--border`, `10px` radius, overlay shadow, `rgba(16, 16, 22, 0.82)` scrim.
+- Markdown: borderless `--bg-well` inline code and fenced blocks, `--signal` links, task checkboxes with `#0f1016` check on `--ok` fill and `rgba(255, 255, 255, 0.24)` unchecked inset ring.
+- Loading state: three quiet shimmer lines respecting reduced motion.
+- Touch targets: at least `44px` on mobile `390px` viewports, zero horizontal overflow at `390px` and `1280px`.
+
+## 8. Token Reference
 
 ```css
-:root {
-  --background: #f2f1ed;
-  --foreground: #151514;
-  --card: #faf9f6;
-  --card-foreground: #151514;
-  --surface: #e8e6e0;
-  --surface-foreground: #151514;
-  --surface-inset: rgba(21, 21, 20, 0.035);
-  --popover: #faf9f6;
-  --popover-foreground: #151514;
-  --primary: #171716;
-  --primary-foreground: #f6f4ef;
-  --secondary: #e8e6e0;
-  --secondary-foreground: #151514;
-  --muted: #e8e6e0;
-  --muted-foreground: #6f6d67;
-  --subtle-foreground: #9a9890;
-  --accent: #e8e6e0;
-  --accent-foreground: #151514;
-  --destructive: #a2544a;
-  --destructive-foreground: #f6f4ef;
-  --border: rgba(21, 21, 20, 0.09);
-  --border-subtle: rgba(21, 21, 20, 0.05);
-  --input: rgba(21, 21, 20, 0.09);
-  --ring: #9a9890;
-  --emerald: #4f7357;
-  --emerald-bg: rgba(79, 115, 87, 0.12);
-  --crimson: #a2544a;
-  --crimson-bg: rgba(162, 84, 74, 0.13);
-  --amber: #8a6b34;
-  --amber-bg: rgba(138, 107, 52, 0.12);
-  --blue: #5c6b7a;
-  --blue-bg: rgba(92, 107, 122, 0.12);
-  --radius: 24px;
-}
-
+:root,
 .dark {
-  --background: #08090b;
-  --foreground: #f4f4f2;
-  --card: #121316;
-  --card-foreground: #f4f4f2;
-  --surface: #17181c;
-  --surface-foreground: #f4f4f2;
-  --surface-inset: rgba(255, 255, 255, 0.035);
-  --popover: #15161a;
-  --popover-foreground: #f4f4f2;
-  --primary: #f2f1ec;
-  --primary-foreground: #0a0a0b;
-  --secondary: #17181c;
-  --secondary-foreground: #f4f4f2;
-  --muted: #17181c;
-  --muted-foreground: #8a8c92;
-  --subtle-foreground: #5f6065;
-  --accent: #17181c;
-  --accent-foreground: #f4f4f2;
-  --destructive: #c99a90;
-  --destructive-foreground: #0a0a0b;
-  --border: rgba(255, 255, 255, 0.07);
-  --border-subtle: rgba(255, 255, 255, 0.04);
-  --input: rgba(255, 255, 255, 0.07);
-  --ring: #5f6065;
-  --emerald: #a9bfa9;
-  --emerald-bg: rgba(169, 191, 169, 0.12);
-  --crimson: #c99a90;
-  --crimson-bg: rgba(194, 133, 123, 0.13);
-  --amber: #d2bd93;
-  --amber-bg: rgba(210, 189, 147, 0.12);
-  --blue: #a6b0bd;
-  --blue-bg: rgba(166, 176, 189, 0.12);
-  --radius: 24px;
+  color-scheme: dark;
+  --bg: #14141b;
+  --bg-well: #101016;
+  --card: #1c1c26;
+  --surface: #242430;
+  --active: #2c2c3a;
+  --border: rgba(255, 255, 255, 0.08);
+  --border-subtle: rgba(255, 255, 255, 0.05);
+  --rail-line: rgba(255, 255, 255, 0.06);
+  --fg: #e8e8e2;
+  --fg-muted: #a2a5b2;
+  --fg-subtle: #9095a6;
+  --fg-ghost: rgba(144, 149, 166, 0.44);
+  --pigment: #506384;
+  --pigment-fg: #f2f4f8;
+  --signal: #93add4;
+  --signal-fg: #0f1016;
+  --signal-soft: rgba(147, 173, 212, 0.14);
+  --signal-line: rgba(147, 173, 212, 0.36);
+  --stone: #e8e8e2;
+  --stone-fg: #14141b;
+  --ring: #93add4;
+  --ok: #86bf96;
+  --warn: #ddb978;
+  --err: #e28d82;
+  --radius-micro: 2px;
+  --radius-control: 6px;
+  --radius-card: 8px;
+  --radius-overlay: 10px;
+  --radius-circle: 9999px;
+  --shadow-overlay: 0 18px 36px -18px rgba(0, 0, 0, 0.72);
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --scrollbar-thumb: rgba(232, 232, 226, 0.16);
+  --scrollbar-track: transparent;
 }
 ```
-
-### Tailwind Theme & Utilities
-
-```css
-@theme {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-surface: var(--surface);
-  --color-surface-foreground: var(--surface-foreground);
-  --color-surface-inset: var(--surface-inset);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-subtle-foreground: var(--subtle-foreground);
-  --color-border: var(--border);
-  --color-border-subtle: var(--border-subtle);
-  --color-emerald: var(--emerald);
-  --color-emerald-bg: var(--emerald-bg);
-  --color-crimson: var(--crimson);
-  --color-crimson-bg: var(--crimson-bg);
-  --color-amber: var(--amber);
-  --color-amber-bg: var(--amber-bg);
-  --color-blue: var(--blue);
-  --color-blue-bg: var(--blue-bg);
-
-  --radius-xs: 2px;
-  --radius-sm: 10px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  --radius-xl: 20px;
-  --radius-2xl: 24px;
-}
-
-@layer utilities {
-  .surface {
-    background-color: var(--card);
-    border: 1px solid var(--border);
-    border-radius: 24px;
-    box-shadow: 0 28px 56px -40px rgba(0, 0, 0, 0.9);
-  }
-  .surface-inset {
-    background-color: var(--surface-inset);
-    border-radius: 16px;
-  }
-  .search-pill {
-    background-color: var(--surface-inset);
-    border: 0;
-    border-radius: 9999px;
-  }
-}
-```
-
----
-
-## 4. Elevation, Radii & Shadows
-
-### Corner Radius Hierarchy
-
-- **Outer container / Main card**: `24px` (`rounded-[24px]` or `rounded-3xl`)
-- **Inset section / Nested list / Inner card**: `16px` (`rounded-[16px]` or `rounded-2xl`)
-- **Interactive buttons, form inputs, dialogs**: `10px` to `12px` (`rounded-[10px]` or `rounded-xl`)
-- **Pill navigations, status tags, toggle chips**: `9999px` (`rounded-full`)
-- **Micro-indicators, bar cells, heatmap units**: `2px` (`rounded-[2px]`)
-
-### Shadow Specification
-
-Use this exact shadow for all elevated cards and navigation containers:
-
-```css
-box-shadow: 0 28px 56px -40px rgba(0, 0, 0, 0.9);
-```
-
-Tailwind utility equivalent: `shadow-[0_28px_56px_-40px_rgba(0,0,0,0.9)]`.
-
----
-
-## 5. Concrete Component Blueprints
-
-### 1. Main Surface Card
-
-Used for panels, stat containers, and dashboard modules.
-
-```tsx
-<div className="p-5 bg-card border border-border shadow-[0_28px_56px_-40px_rgba(0,0,0,0.9)] rounded-[24px]">
-  <div className="flex items-center justify-between mb-4">
-    <div className="flex items-center gap-2">
-      <div className="p-1.5 bg-surface-inset rounded-[10px] text-muted-foreground">
-        <Icon className="w-4 h-4" />
-      </div>
-      <h3 className="text-[15px] font-medium tracking-[-0.015em] text-foreground">Card Title</h3>
-    </div>
-  </div>
-  {children}
-</div>
-```
-
-### 2. Floating Pill Navigation Bar
-
-Used for dock bars, view switchers, and persistent floating menus.
-
-```tsx
-<nav className="flex items-center gap-2 p-2 bg-card border border-border shadow-[0_28px_56px_-40px_rgba(0,0,0,0.9)] rounded-full">
-  <button className="flex items-center justify-center w-11 h-11 sm:w-12 sm:h-12 rounded-full text-primary-foreground bg-primary shadow-sm transition-all duration-300 active:scale-95">
-    <Icon className="w-5 h-5" />
-  </button>
-  <button className="flex items-center justify-center w-11 h-11 sm:w-12 sm:h-12 rounded-full text-muted-foreground hover:text-foreground hover:bg-surface transition-all duration-300 active:scale-95">
-    <Icon className="w-5 h-5" />
-  </button>
-</nav>
-```
-
-### 3. Metric KPI Card
-
-Used in grid layouts (2, 3, or 4 columns) for quick glances.
-
-```tsx
-<div className="p-5 flex flex-col justify-between bg-card border border-border shadow-[0_28px_56px_-40px_rgba(0,0,0,0.9)] rounded-[24px]">
-  <div className="flex items-center justify-between">
-    <span className="text-[10px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
-      Label
-    </span>
-    <div className="p-1.5 bg-surface-inset rounded-[10px] text-muted-foreground">
-      <Icon className="w-4 h-4" />
-    </div>
-  </div>
-  <div className="text-[22px] font-medium tabular-nums tracking-[-0.03em] text-foreground my-1">
-    1,420
-  </div>
-  <span className="text-[11px] text-muted-foreground">
-    Subtext description
-  </span>
-</div>
-```
-
-### 4. Hero Display Figure / Timer
-
-Used for hero stopwatches, countdowns, and giant balances.
-
-```tsx
-<div className="text-[3.5rem] sm:text-[5rem] md:text-[8rem] font-bold leading-none tracking-tighter tabular-nums text-foreground drop-shadow">
-  25:00
-</div>
-```
-
-### 5. Semantic Icon Container
-
-Icon badges with muted mineral background tints.
-
-```tsx
-{/* Emerald (Success / Positive) */}
-<div className="p-1.5 bg-emerald-bg rounded-[10px] text-emerald">
-  <Icon className="w-4 h-4" />
-</div>
-
-{/* Amber (Warning / Active) */}
-<div className="p-1.5 bg-amber-bg rounded-[10px] text-amber">
-  <Icon className="w-4 h-4" />
-</div>
-
-{/* Crimson (Negative / Danger) */}
-<div className="p-1.5 bg-crimson-bg rounded-[10px] text-crimson">
-  <Icon className="w-4 h-4" />
-</div>
-
-{/* Blue (Info / Tag) */}
-<div className="p-1.5 bg-blue-bg rounded-[10px] text-blue">
-  <Icon className="w-4 h-4" />
-</div>
-```
-
-### 6. Interactive Action Buttons
-
-Buttons feature clear micro-interactions (`active:scale-95`, `transition-all duration-300`).
-
-```tsx
-{/* Primary CTA */}
-<button className="h-12 px-6 rounded-[12px] bg-primary text-primary-foreground font-medium shadow-md hover:shadow active:scale-95 transition-all duration-300 cursor-pointer">
-  Start Session
-</button>
-
-{/* Secondary / Outline Button */}
-<button className="h-12 px-4 rounded-[12px] border-2 border-border bg-transparent text-foreground hover:bg-secondary hover:border-border/80 active:scale-95 transition-all duration-300 cursor-pointer">
-  Settings
-</button>
-```
-
-### 7. Search and Filter Bar
-
-```tsx
-<div className="flex items-center gap-2 px-4 h-11 bg-surface-inset rounded-full border-0">
-  <SearchIcon className="w-4 h-4 text-muted-foreground shrink-0" />
-  <input
-    type="text"
-    placeholder="Search..."
-    className="w-full bg-transparent text-sm text-foreground placeholder:text-subtle-foreground focus:outline-none border-0"
-  />
-</div>
-```
-
----
-
-## 6. Layout & Spacing Rules
-
-- **Container widths**: Constrain readable interfaces with `max-w-md`, `max-w-2xl`, or `max-w-7xl mx-auto`.
-- **Page padding**: Standard responsive padding `p-4 sm:p-6 md:px-28 pb-24`.
-- **Vertical centering**: Center hero workflows (e.g. timers, focus blocks, key actions) in available viewport height (`min-h-[50vh] flex flex-col items-center justify-center`).
-- **Smooth transitions**: Every interactive element must define `transition-all duration-300 ease-out`.
-
----
-
-## 7. Content & Copywriting Rules
-
-- **No subtitle fluff**: Do not place descriptive slogans or filler under headings (for example, omit "Balances, bills, and what is left"). If the header and numbers make the purpose obvious, skip the subtitle.
-- **No vanity status pills**: Never render decorative badges for obvious or trivial states like "Online", "Status: Active", "Normal", or "Dashboard". Badges exist only for actionable or urgent state:
-  - Allowed: `Trial ending`, `Overdue`, `Cancelled`, `Paid`, or currency switchers (`IDR`, `USD`).
-  - Forbidden: "Online", "Active", "Operational", "Synced", "Ready".
-- **Concise actionable labels**: Button labels use direct verbs ("Add transaction", "Save", "Filter", "Export"). Avoid conversational or long labels.
-- **Preserve functional context**: Do not over-prune. Keep transaction categories, dates, bank account names, clear renewal countdowns, and quick filters.
-
----
-
-## 8. Anti-Patterns & Strict Rules
-
-1. **No generic zinc/gray defaults**: Never use unstyled Tailwind `bg-zinc-900 border-zinc-800`. Always use the custom tokens (`bg-card`, `bg-background`, `border-border`).
-2. **No gradient card fills**: Never apply linear or radial gradients across `.surface` cards. Cards are solid matte `#121316`.
-3. **No pure black canvas**: `#000000` is harsh. Canvas is `#08090b`; cards are `#121316`.
-4. **No folder-tab cutouts**: Headers sit flush inside card padding with equal border radii.
-5. **No vanity status pills**: Never display badges like "Online", "Active", "Operational", or "Normal".
-6. **No subtitle fluff**: Do not add marketing taglines, explanatory paragraphs, or filler slogans under titles inside application views.
-7. **No saturated neon accents**: Never use `#00ff00`, `#ff0000`, or default Tailwind `blue-600`. Use the desaturated mineral palette.
-8. **No borders on search pills**: Inset search inputs must remain borderless.
-9. **Never omit micro-interactions**: Every clickable item must feature `active:scale-95` and `transition-all duration-300`.

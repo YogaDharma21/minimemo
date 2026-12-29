@@ -17,12 +17,12 @@ function DialogContent({
     <DialogPrimitive.Dialog.Portal>
       <DialogPrimitive.Dialog.Overlay
         data-slot="dialog-overlay"
-        className="fixed inset-0 z-50 bg-black/60 backdrop-blur-[3px]"
+        className="fixed inset-0 z-50 bg-[rgba(16,16,22,0.82)] transition-opacity duration-[120ms] ease-[cubic-bezier(0.2,0,0,1)]"
       />
       <DialogPrimitive.Dialog.Content
         data-slot="dialog-content"
         className={cn(
-          "bg-popover text-popover-foreground fixed top-1/2 left-1/2 z-50 w-[min(300px,86%)] -translate-x-1/2 -translate-y-1/2 rounded-[24px] border border-border p-4 shadow-[var(--card-shadow)]",
+          "bg-popover text-popover-foreground fixed top-1/2 left-1/2 z-50 w-[min(300px,86%)] -translate-x-1/2 -translate-y-1/2 rounded-[10px] border border-border p-4 shadow-[var(--shadow-overlay)] transition-all duration-[120ms] ease-[cubic-bezier(0.2,0,0,1)]",
           className,
         )}
         {...props}

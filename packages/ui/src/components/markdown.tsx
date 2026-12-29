@@ -31,7 +31,7 @@ function renderInline(text: string): React.ReactNode[] {
       return (
         <code
           key={key}
-          className="rounded-[4px] border border-border/60 bg-surface-inset px-1 py-0.5 font-mono text-[0.85em] text-foreground"
+          className="rounded-[6px] bg-bg-well px-1.5 py-0.5 font-mono text-[0.85em] text-fg"
         >
           {token.text}
         </code>
@@ -44,7 +44,7 @@ function renderInline(text: string): React.ReactNode[] {
           href={token.href}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-primary underline underline-offset-2 transition-opacity hover:opacity-80"
+          className="text-signal underline underline-offset-2 transition-opacity duration-[120ms] ease-[cubic-bezier(0.2,0,0,1)] hover:opacity-80"
           onClick={(e: React.MouseEvent<HTMLAnchorElement>) => e.stopPropagation()}
         >
           {token.text}
@@ -53,7 +53,7 @@ function renderInline(text: string): React.ReactNode[] {
     }
     if (token.type === "bold") {
       return (
-        <strong key={key} className="font-semibold text-foreground">
+        <strong key={key} className="font-semibold text-fg">
           {token.text}
         </strong>
       )
@@ -72,7 +72,7 @@ export function Markdown({ content, className, onToggleTask }: MarkdownProps) {
           return (
             <pre
               key={idx}
-              className="my-1.5 overflow-x-auto rounded-[10px] border border-border bg-surface-inset p-2.5 font-mono text-xs text-foreground/90"
+              className="my-1.5 overflow-x-auto rounded-[6px] bg-bg-well p-2.5 font-mono text-xs text-fg"
             >
               <code>{block.content}</code>
             </pre>
@@ -88,10 +88,10 @@ export function Markdown({ content, className, onToggleTask }: MarkdownProps) {
                 aria-checked={block.checked}
                 disabled={!onToggleTask}
                 className={cn(
-                  "mt-0.5 flex size-4 flex-none items-center justify-center rounded-[4px] border transition-all duration-300 active:scale-95",
+                  "mt-0.5 flex size-4 flex-none items-center justify-center rounded-[4px] border-0 transition-all duration-[120ms] ease-[cubic-bezier(0.2,0,0,1)] active:scale-[0.98] active:duration-[100ms]",
                   block.checked
-                    ? "border-primary bg-primary text-primary-foreground"
-                    : "border-border bg-surface-inset hover:border-foreground/30",
+                    ? "bg-ok text-[#0f1016]"
+                    : "bg-transparent shadow-[inset_0_0_0_1.5px_rgba(255,255,255,0.24)] hover:shadow-[inset_0_0_0_1.5px_rgba(255,255,255,0.4)]",
                   onToggleTask ? "cursor-pointer" : "cursor-default opacity-80"
                 )}
                 onClick={(e: React.MouseEvent<HTMLButtonElement>) => {
@@ -103,8 +103,8 @@ export function Markdown({ content, className, onToggleTask }: MarkdownProps) {
               </button>
               <span
                 className={cn(
-                  "min-w-0 flex-1 break-words transition-opacity duration-200",
-                  block.checked && "text-muted-foreground line-through opacity-70"
+                  "min-w-0 flex-1 break-words transition-opacity duration-[120ms] ease-[cubic-bezier(0.2,0,0,1)]",
+                  block.checked && "text-fg-subtle line-through"
                 )}
               >
                 {renderInline(block.text)}
