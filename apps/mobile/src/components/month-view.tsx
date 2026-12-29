@@ -1,16 +1,14 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import {
+  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
-  ScrollView,
-  useColorScheme,
 } from 'react-native';
-import { Colors, Spacing } from '@/constants/theme';
+import { Colors, MonoFont, Spacing } from '@/constants/theme';
 import { Note, TabMode, Task } from '@/types';
 import { sameDay, toDateString } from '@/lib/date';
-import { CountDots, formatCountBadge } from './count-dots';
 
 type Props = {
   cursor: Date;
@@ -23,6 +21,20 @@ type Props = {
 
 const DOW = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
 
+function formatCount(
+  noteCount: number,
+  taskCount: number,
+  tabMode: TabMode
+): string {
+  if (tabMode === 'notes' || (tabMode === 'all' && taskCount === 0)) {
+    return `${noteCount}n`;
+  }
+  if (tabMode === 'tasks' || (tabMode === 'all' && noteCount === 0)) {
+    return `${taskCount}t`;
+  }
+  return `${noteCount}n ${taskCount}t`;
+}
+
 export function MonthView({
   cursor,
   notes,
@@ -31,8 +43,8 @@ export function MonthView({
   onDrill,
   unlocked,
 }: Props) {
-  const scheme = useColorScheme();
-  const colors = Colors[scheme === 'light' ? 'light' : 'dark'];
+  const colors = Colors.dark;
+  const [activeOnly, setActiveOnly] = useState(true);
 
   const y = cursor.getFullYear();
   const m = cursor.getMonth();
@@ -41,101 +53,163 @@ export function MonthView({
   const showNotes = tabMode !== 'tasks';
   const showTasks = tabMode !== 'notes';
 
+  const rows = useMemo(() => {
+    return Array.from({ length: daysInMonth }, (_, k) => {
+      const d = k + 1;
+      const dt = new Date(y, m, d);
+      const dayStr = toDateString(dt);
+      const dayNotes = showNotes
+        ? notes
+            .filter((n) => sameDay(new Date(n.createdAt), dt))
+            .sort((a, b) => a.createdAt - b.createdAt)
+        : [];
+      const dayTasks = showTasks
+        ? tasks
+            .filter((t) => t.date === dayStr)
+            .sort((a, b) => a.createdAt - b.createdAt)
+        : [];
+      const totalCount = dayNotes.length + dayTasks.length;
+      const isToday = sameDay(dt, now);
+
+      let preview = '';
+      if (dayNotes.length > 0) {
+        const first = dayNotes[0];
+        preview =
+          first?.isLocked || (first?.important && !unlocked)
+            ? 'Locked note'
+            : first?.body.trim()
+              ? first.body.replace(/\s+/g, ' ').trim()
+              : 'Photo';
+      } else if (dayTasks.length > 0) {
+        preview = dayTasks[0].title;
+      }
+
+      return {
+        day: d,
+        date: dt,
+        dow: DOW[dt.getDay()],
+        noteCount: dayNotes.length,
+        taskCount: dayTasks.length,
+        totalCount,
+        isToday,
+        preview,
+      };
+    });
+  }, [daysInMonth, y, m, showNotes, showTasks, notes, tasks, unlocked]);
+
+  const visibleRows = activeOnly
+    ? rows.filter((r) => r.totalCount > 0 || r.isToday)
+    : rows;
+
   return (
-    <ScrollView style={styles.scroll} contentContainerStyle={styles.container}>
-      <View style={[styles.rail, { borderLeftColor: colors.border }]}>
-        {Array.from({ length: daysInMonth }, (_, k) => {
-          const d = k + 1;
-          const dt = new Date(y, m, d);
-          const dayStr = toDateString(dt);
-          const dayNotes = showNotes
-            ? notes
-                .filter((n) => sameDay(new Date(n.createdAt), dt))
-                .sort((a, b) => a.createdAt - b.createdAt)
-            : [];
-          const dayTasks = showTasks
-            ? tasks
-                .filter((t) => t.date === dayStr)
-                .sort((a, b) => a.createdAt - b.createdAt)
-            : [];
-          const totalCount = dayNotes.length + dayTasks.length;
-          const isToday = sameDay(dt, now);
+    <ScrollView
+      style={styles.scroll}
+      contentContainerStyle={styles.container}
+      showsVerticalScrollIndicator={false}
+    >
+      <View style={[styles.toggleBar, { borderBottomColor: colors.borderSubtle }]}>
+        <TouchableOpacity
+          style={styles.toggleButton}
+          onPress={() => setActiveOnly(true)}
+          activeOpacity={0.7}
+        >
+          <Text
+            style={[
+              styles.toggleText,
+              {
+                color: activeOnly ? colors.fg : colors.fgSubtle,
+                fontWeight: activeOnly ? '600' : '400',
+              },
+            ]}
+          >
+            Active only
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.toggleButton}
+          onPress={() => setActiveOnly(false)}
+          activeOpacity={0.7}
+        >
+          <Text
+            style={[
+              styles.toggleText,
+              {
+                color: !activeOnly ? colors.fg : colors.fgSubtle,
+                fontWeight: !activeOnly ? '600' : '400',
+              },
+            ]}
+          >
+            All days
+          </Text>
+        </TouchableOpacity>
+      </View>
 
-          let preview = '—';
-          if (dayNotes.length > 0) {
-            const first = dayNotes[0];
-            preview =
-              first?.isLocked || (first?.important && !unlocked)
-                ? 'Locked note'
-                : first?.body.trim()
-                  ? first.body
-                  : 'photo';
-          } else if (dayTasks.length > 0) {
-            preview = dayTasks[0].title;
-          }
-
+      {visibleRows.length === 0 ? (
+        <View style={styles.emptyBox}>
+          <Text style={[styles.emptyText, { color: colors.fgMuted }]}>
+            No entries.
+          </Text>
+        </View>
+      ) : (
+        visibleRows.map((row) => {
+          const isMuted = row.totalCount === 0 && !row.isToday;
           return (
             <TouchableOpacity
-              key={d}
+              key={row.day}
               activeOpacity={0.7}
-              onPress={() => onDrill(dt)}
-              style={[
-                styles.dayRow,
-                isToday && { backgroundColor: colors.backgroundElement },
-              ]}
+              onPress={() => onDrill(row.date)}
+              style={[styles.row, { borderBottomColor: colors.borderSubtle }]}
             >
-              <View style={styles.dayLabelBox}>
-                <Text style={[styles.dayNumber, { color: colors.text }]}>{d}</Text>
-                <Text style={[styles.dow, { color: colors.textSecondary }]}>
-                  {DOW[dt.getDay()]}
+              <View style={styles.dateCol}>
+                <Text
+                  style={[
+                    styles.dayNumber,
+                    {
+                      color: row.isToday
+                        ? colors.signal
+                        : isMuted
+                          ? colors.fgGhost
+                          : colors.fg,
+                    },
+                  ]}
+                >
+                  {String(row.day).padStart(2, '0')}
+                </Text>
+                <Text
+                  style={[
+                    styles.dow,
+                    {
+                      color: row.isToday
+                        ? colors.signal
+                        : isMuted
+                          ? colors.fgGhost
+                          : colors.fgSubtle,
+                    },
+                  ]}
+                >
+                  {row.dow}
                 </Text>
               </View>
 
-              <View
+              <Text
+                numberOfLines={1}
                 style={[
-                  styles.dot,
-                  {
-                    borderColor: colors.border,
-                    backgroundColor:
-                      totalCount || isToday
-                        ? colors.primary
-                        : colors.backgroundElement,
-                  },
+                  styles.preview,
+                  { color: isMuted ? colors.fgGhost : colors.fgMuted },
                 ]}
-              />
+              >
+                {row.preview}
+              </Text>
 
-              <View style={styles.contentBox}>
-                <View style={styles.summaryLeft}>
-                  <Text
-                    numberOfLines={1}
-                    style={[styles.previewText, { color: colors.textSecondary }]}
-                  >
-                    {preview}
-                  </Text>
-                  <CountDots
-                    count={totalCount}
-                    color={colors.primary}
-                    emptyColor={colors.border}
-                  />
-                </View>
-
-                {totalCount > 0 && (
-                  <View
-                    style={[
-                      styles.badge,
-                      { backgroundColor: colors.backgroundElement },
-                    ]}
-                  >
-                    <Text style={[styles.badgeText, { color: colors.textSecondary }]}>
-                      {formatCountBadge(dayNotes.length, dayTasks.length, tabMode)}
-                    </Text>
-                  </View>
-                )}
-              </View>
+              {row.totalCount > 0 && (
+                <Text style={[styles.count, { color: colors.fgSubtle }]}>
+                  {formatCount(row.noteCount, row.taskCount, tabMode)}
+                </Text>
+              )}
             </TouchableOpacity>
           );
-        })}
-      </View>
+        })
+      )}
     </ScrollView>
   );
 }
@@ -145,68 +219,60 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   container: {
-    paddingLeft: 48,
-    paddingRight: Spacing.three,
-    paddingBottom: 100,
+    paddingHorizontal: Spacing.three,
+    paddingBottom: 112,
   },
-  rail: {
-    borderLeftWidth: 1,
-  },
-  dayRow: {
-    minHeight: 52,
-    paddingLeft: Spacing.three,
-    paddingVertical: Spacing.one,
-    borderRadius: 8,
-    position: 'relative',
-    justifyContent: 'center',
-    marginVertical: 1,
-  },
-  dayLabelBox: {
-    position: 'absolute',
-    left: -48,
-    top: 6,
-    width: 40,
-    alignItems: 'flex-end',
-  },
-  dayNumber: {
-    fontSize: 16,
-    fontWeight: '700',
-    lineHeight: 18,
-    fontVariant: ['tabular-nums'],
-  },
-  dow: {
-    fontSize: 10,
-    fontWeight: '600',
-  },
-  dot: {
-    position: 'absolute',
-    left: -6,
-    top: 14,
-    width: 11,
-    height: 11,
-    borderRadius: 6,
-    borderWidth: 2,
-  },
-  contentBox: {
+  toggleBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: Spacing.two,
+    gap: Spacing.three,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  summaryLeft: {
-    flex: 1,
+  toggleButton: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingRight: Spacing.two,
   },
-  previewText: {
-    fontSize: 13,
+  toggleText: {
+    fontSize: 12.5,
   },
-  badge: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 12,
+  emptyBox: {
+    paddingVertical: Spacing.five,
+    alignItems: 'center',
   },
-  badgeText: {
-    fontSize: 11,
-    fontWeight: '600',
+  emptyText: {
+    fontSize: 14,
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 48,
+    gap: Spacing.three,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  dateCol: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    width: 52,
+    gap: 6,
+  },
+  dayNumber: {
+    fontFamily: MonoFont,
     fontVariant: ['tabular-nums'],
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  dow: {
+    fontFamily: MonoFont,
+    fontSize: 10,
+  },
+  preview: {
+    flex: 1,
+    fontSize: 13.5,
+  },
+  count: {
+    fontFamily: MonoFont,
+    fontVariant: ['tabular-nums'],
+    fontSize: 11,
   },
 });

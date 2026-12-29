@@ -6,7 +6,7 @@
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "minimemo",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "dark",
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
@@ -19,7 +19,7 @@
     "android": {
       "package": "com.yogacode.minimemo",
       "adaptiveIcon": {
-        "backgroundColor": "#08090b",
+        "backgroundColor": "#14141b",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
@@ -42,13 +42,13 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/images/splash-icon.png",
+          "image": "./assets/images/splash-icon-dark.png",
           "imageWidth": 140,
           "resizeMode": "contain",
-          "backgroundColor": "#f2f1ed",
+          "backgroundColor": "#14141b",
           "dark": {
             "image": "./assets/images/splash-icon-dark.png",
-            "backgroundColor": "#08090b"
+            "backgroundColor": "#14141b"
           }
         }
       ],

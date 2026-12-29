@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { StyleSheet, useColorScheme } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Stack } from 'expo-router';
@@ -12,23 +12,22 @@ import { Colors } from '@/constants/theme';
 void SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
-  const colorScheme = useColorScheme();
-  const colors = Colors[colorScheme === 'light' ? 'light' : 'dark'];
+  const colors = Colors.dark;
 
   useEffect(() => {
-    void SystemUI.setBackgroundColorAsync(colors.background);
+    void SystemUI.setBackgroundColorAsync(colors.bg);
     void SplashScreen.hideAsync();
-  }, [colors.background]);
+  }, [colors.bg]);
 
   return (
-    <GestureHandlerRootView style={[styles.root, { backgroundColor: colors.background }]}>
-      <SafeAreaProvider style={{ backgroundColor: colors.background }}>
+    <GestureHandlerRootView style={[styles.root, { backgroundColor: colors.bg }]}>
+      <SafeAreaProvider style={{ backgroundColor: colors.bg }}>
         <Providers>
-          <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
+          <StatusBar style="light" />
           <Stack
             screenOptions={{
               headerShown: false,
-              contentStyle: { backgroundColor: colors.background },
+              contentStyle: { backgroundColor: colors.bg },
             }}
           />
         </Providers>

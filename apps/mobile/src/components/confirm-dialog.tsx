@@ -5,9 +5,8 @@ import {
   Text,
   TouchableOpacity,
   View,
-  useColorScheme,
 } from 'react-native';
-import { Colors, Spacing } from '@/constants/theme';
+import { Colors, Radii, Spacing } from '@/constants/theme';
 
 type Props = {
   visible: boolean;
@@ -32,13 +31,12 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
 }: Props) {
-  const scheme = useColorScheme();
-  const colors = Colors[scheme === 'light' ? 'light' : 'dark'];
+  const colors = Colors.dark;
 
   if (!visible) return null;
 
   const content = (
-    <View style={styles.backdrop}>
+    <View style={[styles.backdrop, { backgroundColor: colors.backdrop }]}>
       <View
         style={[
           styles.dialog,
@@ -48,9 +46,9 @@ export function ConfirmDialog({
           },
         ]}
       >
-        <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
+        <Text style={[styles.title, { color: colors.fg }]}>{title}</Text>
         {Boolean(message) && (
-          <Text style={[styles.message, { color: colors.textSecondary }]}>
+          <Text style={[styles.message, { color: colors.fgMuted }]}>
             {message}
           </Text>
         )}
@@ -60,12 +58,12 @@ export function ConfirmDialog({
             style={[
               styles.button,
               styles.cancelButton,
-              { borderColor: colors.borderSubtle },
+              { borderColor: colors.border },
             ]}
             onPress={onCancel}
             activeOpacity={0.7}
           >
-            <Text style={[styles.buttonText, { color: colors.textSecondary }]}>
+            <Text style={[styles.buttonText, { color: colors.fgMuted }]}>
               {cancelText}
             </Text>
           </TouchableOpacity>
@@ -73,18 +71,18 @@ export function ConfirmDialog({
             style={[
               styles.button,
               {
-                backgroundColor: isDestructive
-                  ? colors.destructive
-                  : colors.primary,
+                backgroundColor: isDestructive ? colors.err : colors.stone,
               },
             ]}
             onPress={onConfirm}
-            activeOpacity={0.7}
+            activeOpacity={0.8}
           >
             <Text
               style={[
                 styles.buttonText,
-                { color: colors.primaryForeground },
+                {
+                  color: isDestructive ? colors.signalFg : colors.stoneFg,
+                },
               ]}
             >
               {confirmText}
@@ -96,7 +94,11 @@ export function ConfirmDialog({
   );
 
   if (!useModal) {
-    return <View style={[styles.overlayContainer, StyleSheet.absoluteFill]}>{content}</View>;
+    return (
+      <View style={[styles.overlayContainer, StyleSheet.absoluteFill]}>
+        {content}
+      </View>
+    );
   }
 
   return (
@@ -118,7 +120,6 @@ const styles = StyleSheet.create({
   },
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.65)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: Spacing.four,
@@ -126,29 +127,28 @@ const styles = StyleSheet.create({
   dialog: {
     width: '100%',
     maxWidth: 320,
-    borderRadius: 24,
+    borderRadius: Radii.overlay,
     borderWidth: 1,
     padding: Spacing.four,
   },
   title: {
     fontSize: 16,
-    fontWeight: '700',
+    fontWeight: '600',
     marginBottom: 6,
   },
   message: {
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: 13.5,
+    lineHeight: 20,
     marginBottom: Spacing.four,
   },
   actions: {
     flexDirection: 'row',
     gap: Spacing.two,
-    marginTop: Spacing.one,
   },
   button: {
     flex: 1,
-    height: 40,
-    borderRadius: 12,
+    minHeight: 44,
+    borderRadius: Radii.control,
     justifyContent: 'center',
     alignItems: 'center',
   },

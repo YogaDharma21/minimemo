@@ -1,15 +1,15 @@
 import React from 'react';
 import {
+  Dimensions,
+  Image,
   Modal,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
-  Image,
-  Dimensions,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { Spacing } from '@/constants/theme';
+import { Colors, MonoFont, Radii } from '@/constants/theme';
 
 type Props = {
   list: string[];
@@ -19,6 +19,7 @@ type Props = {
 };
 
 export function PhotoViewer({ list, index, onClose, onNav }: Props) {
+  const colors = Colors.dark;
   const current = list[index];
   if (!current) return null;
 
@@ -26,37 +27,56 @@ export function PhotoViewer({ list, index, onClose, onNav }: Props) {
 
   return (
     <Modal visible animationType="fade" transparent onRequestClose={onClose}>
-      <View style={styles.backdrop}>
-        <TouchableOpacity style={styles.closeButton} onPress={onClose} hitSlop={12}>
-          <Feather name="x" size={24} color="#fff" />
+      <View style={[styles.backdrop, { backgroundColor: colors.bgWell }]}>
+        <TouchableOpacity
+          style={[
+            styles.closeButton,
+            { backgroundColor: colors.surface, borderColor: colors.border },
+          ]}
+          onPress={onClose}
+          accessibilityLabel="Close photo"
+        >
+          <Feather name="x" size={20} color={colors.fg} />
         </TouchableOpacity>
 
         {hasMultiple && (
           <>
             <TouchableOpacity
-              style={[styles.navButton, styles.prevButton]}
+              style={[
+                styles.navButton,
+                styles.prevButton,
+                { backgroundColor: colors.surface, borderColor: colors.border },
+              ]}
               onPress={() => onNav((index - 1 + list.length) % list.length)}
-              hitSlop={12}
+              accessibilityLabel="Previous photo"
             >
-              <Feather name="chevron-left" size={28} color="#fff" />
+              <Feather name="chevron-left" size={22} color={colors.fg} />
             </TouchableOpacity>
             <TouchableOpacity
-              style={[styles.navButton, styles.nextButton]}
+              style={[
+                styles.navButton,
+                styles.nextButton,
+                { backgroundColor: colors.surface, borderColor: colors.border },
+              ]}
               onPress={() => onNav((index + 1) % list.length)}
-              hitSlop={12}
+              accessibilityLabel="Next photo"
             >
-              <Feather name="chevron-right" size={28} color="#fff" />
+              <Feather name="chevron-right" size={22} color={colors.fg} />
             </TouchableOpacity>
           </>
         )}
 
         <View style={styles.imageContainer}>
-          <Image source={{ uri: current }} style={styles.image} resizeMode="contain" />
+          <Image
+            source={{ uri: current }}
+            style={styles.image}
+            resizeMode="contain"
+          />
         </View>
 
         {hasMultiple && (
-          <Text style={styles.counter}>
-            {index + 1} / {list.length}
+          <Text style={[styles.counter, { color: colors.fgMuted }]}>
+            {`${index + 1} / ${list.length}`}
           </Text>
         )}
       </View>
@@ -69,19 +89,18 @@ const { width, height } = Dimensions.get('window');
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.94)',
     justifyContent: 'center',
     alignItems: 'center',
   },
   closeButton: {
     position: 'absolute',
-    top: 50,
-    right: 20,
+    top: 48,
+    right: 16,
     zIndex: 10,
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: 'rgba(255,255,255,0.2)',
+    width: 44,
+    height: 44,
+    borderRadius: Radii.circle,
+    borderWidth: 1,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -89,10 +108,11 @@ const styles = StyleSheet.create({
     position: 'absolute',
     zIndex: 10,
     top: '50%',
+    marginTop: -22,
     width: 44,
     height: 44,
-    borderRadius: 22,
-    backgroundColor: 'rgba(255,255,255,0.2)',
+    borderRadius: Radii.circle,
+    borderWidth: 1,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -103,8 +123,8 @@ const styles = StyleSheet.create({
     right: 16,
   },
   imageContainer: {
-    width: width * 0.95,
-    height: height * 0.75,
+    width,
+    height: height * 0.82,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -115,7 +135,8 @@ const styles = StyleSheet.create({
   counter: {
     position: 'absolute',
     bottom: 40,
-    color: 'rgba(255,255,255,0.7)',
-    fontSize: 13,
+    fontFamily: MonoFont,
+    fontVariant: ['tabular-nums'],
+    fontSize: 12,
   },
 });

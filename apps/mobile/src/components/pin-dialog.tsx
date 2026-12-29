@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Modal,
   StyleSheet,
@@ -6,10 +6,9 @@ import {
   TextInput,
   TouchableOpacity,
   View,
-  useColorScheme,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors, Spacing } from '@/constants/theme';
+import { Colors, Radii, Spacing } from '@/constants/theme';
 import {
   checkBiometrics,
   getCachedPinHash,
@@ -17,29 +16,37 @@ import {
   type BiometryType,
 } from '@/lib/biometrics';
 
+export type PinDialogMode = 'set' | 'check' | 'reset' | 'manage';
+
 type Props = {
   visible: boolean;
-  mode: 'set' | 'check';
+  mode: PinDialogMode;
+  hasPin?: boolean;
   error: string;
   userId?: string;
   onCancel: () => void;
   onSubmit: (pin: string) => void;
+  onRemovePin?: () => void;
+  onForgotPin?: () => void;
   onBiometricSuccess?: (cachedHash: string) => void;
 };
 
 export function PinDialog({
   visible,
   mode,
+  hasPin = false,
   error,
   userId,
   onCancel,
   onSubmit,
+  onRemovePin,
+  onForgotPin,
   onBiometricSuccess,
 }: Props) {
-  const scheme = useColorScheme();
-  const colors = Colors[scheme === 'light' ? 'light' : 'dark'];
+  const colors = Colors.dark;
 
   const [pin, setPin] = useState('');
+  const [focused, setFocused] = useState(false);
   const [biometricAvailable, setBiometricAvailable] = useState(false);
   const [biometryType, setBiometryType] = useState<BiometryType>('none');
   const [biometricPrompting, setBiometricPrompting] = useState(false);
@@ -67,6 +74,7 @@ export function PinDialog({
     if (!visible) {
       autoTriggered.current = false;
       setBiometricAvailable(false);
+      setFocused(false);
       return;
     }
 
@@ -106,12 +114,29 @@ export function PinDialog({
       }
     };
 
-    init();
+    void init();
 
     return () => {
       active = false;
     };
   }, [visible, mode, userId, onBiometricSuccess]);
+
+  const title =
+    mode === 'set'
+      ? 'Set PIN'
+      : mode === 'reset'
+        ? 'Reset PIN'
+        : mode === 'manage'
+          ? 'PIN Settings'
+          : 'PIN';
+
+  const helper =
+    mode === 'set' || mode === 'reset' || mode === 'manage'
+      ? 'Four characters or more.'
+      : '';
+
+  const submitLabel = mode === 'check' ? 'Unlock' : 'Save';
+  const cancelLabel = mode === 'reset' ? 'Back' : 'Cancel';
 
   return (
     <Modal
@@ -120,7 +145,7 @@ export function PinDialog({
       transparent
       onRequestClose={onCancel}
     >
-      <View style={styles.backdrop}>
+      <View style={[styles.backdrop, { backgroundColor: colors.backdrop }]}>
         <View
           style={[
             styles.dialog,
@@ -130,32 +155,31 @@ export function PinDialog({
             },
           ]}
         >
-          <Text style={[styles.title, { color: colors.text }]}>
-            {mode === 'set' ? 'Set a PIN' : 'Enter PIN'}
-          </Text>
-          <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-            {mode === 'set'
-              ? 'First time. 4 characters or more.'
-              : 'Type your PIN.'}
-          </Text>
+          <Text style={[styles.title, { color: colors.fg }]}>{title}</Text>
+          {Boolean(helper) && (
+            <Text style={[styles.helper, { color: colors.fgMuted }]}>
+              {helper}
+            </Text>
+          )}
 
           <View style={styles.inputRow}>
             <TextInput
               style={[
                 styles.input,
                 {
-                  backgroundColor: colors.backgroundElement,
-                  color: colors.text,
-                  borderColor: colors.border,
+                  color: colors.fg,
+                  borderBottomColor: focused ? colors.signal : colors.border,
                 },
               ]}
               placeholder="PIN"
-              placeholderTextColor={colors.textSecondary}
+              placeholderTextColor={colors.fgGhost}
               secureTextEntry
               keyboardType="numeric"
               autoFocus={!biometricAvailable}
               value={pin}
               onChangeText={setPin}
+              onFocus={() => setFocused(true)}
+              onBlur={() => setFocused(false)}
               onSubmitEditing={() => onSubmit(pin)}
             />
             {mode === 'check' && biometricAvailable && (
@@ -163,7 +187,7 @@ export function PinDialog({
                 style={[
                   styles.biometricButton,
                   {
-                    backgroundColor: colors.backgroundElement,
+                    backgroundColor: colors.surface,
                     borderColor: colors.border,
                   },
                 ]}
@@ -173,39 +197,62 @@ export function PinDialog({
               >
                 <Ionicons
                   name={biometryType === 'face' ? 'scan-outline' : 'finger-print'}
-                  size={20}
-                  color={colors.text}
+                  size={18}
+                  color={colors.fg}
                 />
               </TouchableOpacity>
             )}
           </View>
 
           {Boolean(error) && (
-            <Text style={[styles.error, { color: colors.destructive }]}>
-              {error}
-            </Text>
+            <Text style={[styles.error, { color: colors.err }]}>{error}</Text>
           )}
 
           <View style={styles.actions}>
             <TouchableOpacity
-              style={[styles.button, styles.cancelButton]}
+              style={[styles.button, styles.cancelButton, { borderColor: colors.border }]}
               onPress={onCancel}
+              activeOpacity={0.7}
             >
-              <Text style={[styles.buttonText, { color: colors.textSecondary }]}>
-                Cancel
+              <Text style={[styles.buttonText, { color: colors.fgMuted }]}>
+                {cancelLabel}
               </Text>
             </TouchableOpacity>
+
             <TouchableOpacity
-              style={[styles.button, { backgroundColor: colors.primary }]}
+              style={[styles.button, { backgroundColor: colors.stone }]}
               onPress={() => onSubmit(pin)}
+              activeOpacity={0.8}
             >
-              <Text
-                style={[styles.buttonText, { color: colors.primaryForeground }]}
-              >
-                OK
+              <Text style={[styles.buttonText, { color: colors.stoneFg }]}>
+                {submitLabel}
               </Text>
             </TouchableOpacity>
           </View>
+
+          {mode === 'check' && Boolean(onForgotPin) && (
+            <TouchableOpacity
+              style={styles.secondaryLink}
+              onPress={onForgotPin}
+              activeOpacity={0.7}
+            >
+              <Text style={[styles.secondaryLinkText, { color: colors.fgSubtle }]}>
+                Forgot PIN?
+              </Text>
+            </TouchableOpacity>
+          )}
+
+          {mode === 'manage' && hasPin && Boolean(onRemovePin) && (
+            <TouchableOpacity
+              style={styles.secondaryLink}
+              onPress={onRemovePin}
+              activeOpacity={0.7}
+            >
+              <Text style={[styles.secondaryLinkText, { color: colors.err }]}>
+                Remove
+              </Text>
+            </TouchableOpacity>
+          )}
         </View>
       </View>
     </Modal>
@@ -215,7 +262,6 @@ export function PinDialog({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.6)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: Spacing.four,
@@ -223,62 +269,75 @@ const styles = StyleSheet.create({
   dialog: {
     width: '100%',
     maxWidth: 320,
-    borderRadius: 24,
+    borderRadius: Radii.overlay,
     borderWidth: 1,
     padding: Spacing.four,
   },
   title: {
     fontSize: 16,
-    fontWeight: '700',
+    fontWeight: '600',
     marginBottom: 4,
   },
-  subtitle: {
-    fontSize: 12,
-    marginBottom: Spacing.three,
+  helper: {
+    fontSize: 13,
+    lineHeight: 18,
+    marginBottom: Spacing.two,
   },
   inputRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    marginTop: Spacing.two,
     marginBottom: Spacing.two,
+    gap: Spacing.two,
   },
   input: {
     flex: 1,
-    height: 44,
-    borderRadius: 12,
-    borderWidth: 1,
-    paddingHorizontal: Spacing.three,
+    minHeight: 44,
+    borderBottomWidth: 1,
     fontSize: 16,
+    letterSpacing: 3,
+    paddingVertical: 8,
   },
   biometricButton: {
     width: 44,
     height: 44,
-    borderRadius: 12,
+    borderRadius: Radii.control,
     borderWidth: 1,
-    marginLeft: Spacing.two,
     justifyContent: 'center',
     alignItems: 'center',
   },
   error: {
-    fontSize: 12,
+    fontSize: 12.5,
     marginBottom: Spacing.two,
   },
   actions: {
     flexDirection: 'row',
     gap: Spacing.two,
-    marginTop: Spacing.one,
+    marginTop: Spacing.two,
   },
   button: {
     flex: 1,
-    height: 40,
-    borderRadius: 12,
+    minHeight: 44,
+    borderRadius: Radii.control,
     justifyContent: 'center',
     alignItems: 'center',
   },
   cancelButton: {
     backgroundColor: 'transparent',
+    borderWidth: 1,
   },
   buttonText: {
     fontSize: 14,
     fontWeight: '600',
+  },
+  secondaryLink: {
+    minHeight: 44,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginTop: Spacing.one,
+  },
+  secondaryLinkText: {
+    fontSize: 13,
+    fontWeight: '500',
   },
 });
